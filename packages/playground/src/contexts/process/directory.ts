@@ -3,7 +3,7 @@ import type { AppIcon, ProcessComponentProps, ProcessDirectoryEntry, StartMenuFo
 import { lazy } from 'react'
 import { ICON } from '../../lib/icons'
 
-export const DEFAULT_ICON: AppIcon = ICON.programManager
+export const DEFAULT_ICON: AppIcon = ICON.programGroup
 
 /**
  * Declare a lazily-loaded system app. Returns the `lazy` component used to

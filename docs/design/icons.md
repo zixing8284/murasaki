@@ -34,8 +34,9 @@ press is actually on the glyph or label. See
 ## Icon
 
 - Sizes follow the view: 32px tiles (desktop, Large Icons) and 16px rows (Small
-  Icons, List). Assets are flat `{name}-{size}.png`; the large view swaps
-  `-16.png` for `-32.png`.
+  Icons, List). Assets are flat `{name}-{size}.png`; the Explorer resolves
+  registered large variants from the icon catalog and retains the original
+  path when no large variant is registered.
 - The **selected** icon is tinted (a filter approximating the Win98 blue blend)
   so selection reads on the glyph as well as the label.
 

@@ -27,12 +27,6 @@ function px16(name: string): IconAsset {
   return { sm: path, lg: path }
 }
 
-/** 32px-only icon. */
-function px32(name: string): IconAsset {
-  const path = `${ROOT}/${name}-32.png`
-  return { sm: path, lg: path }
-}
-
 /** Icon shipping distinct 16px and 32px art (`{name}-16.png` / `{name}-32.png`). */
 function px16x32(name: string): IconAsset {
   return { sm: `${ROOT}/${name}-16.png`, lg: `${ROOT}/${name}-32.png` }
@@ -45,14 +39,13 @@ function custom(sm: string, lg: string): IconAsset {
 
 export const ICON = {
   // --- Shell / apps ---------------------------------------------------------
-  programManager: px32('program-manager'),
   murasaki: px16x32('murasaki'),
   myComputer: px16x32('my-computer'),
   internetExplorer: px16x32('internet-explorer'),
   notepad: px16x32('notepad'),
   displaySettings: px16x32('display-settings'),
   settings: custom(`${ROOT}/settings-16.png`, `${ROOT}/control-panel-32.png`),
-  controlPanel: px16('control-panel'),
+  controlPanel: px16x32('control-panel'),
   mouse: px16x32('mouse'),
   paint: px16x32('paint'),
   themes: px16x32('themes'),
@@ -62,7 +55,7 @@ export const ICON = {
   solitaire: px16x32('solitaire'),
   freecell: px16x32('freecell'),
   skifree: px16x32('skifree'),
-  outlookExpress: px16('outlook-express'),
+  outlookExpress: px16x32('outlook-express'),
   usersGreen: px16x32('users-green'),
   webamp: px16x32('webamp'),
   folderMyDocs: px16x32('folder-my-docs'),
@@ -72,39 +65,47 @@ export const ICON = {
   windowsUpdate: px16x32('windows-update'),
   programGroup: px16x32('program-group'),
   searchFile: px16x32('search-file'),
-  searchComputer: px16('search-computer'),
-  searchWeb: px16('search-web'),
+  searchComputer: px16x32('search-computer'),
+  searchWeb: px16x32('search-web'),
+  favorites: px16x32('favorites'),
   help: px16x32('help'),
   consolePrompt: px16x32('console-prompt'),
   logOff: px16x32('log-off'),
   shutDown: px16x32('shut-down'),
   calculator: px16('calculator'),
-  printer: px16('printer'),
-  windowsButton: px16('windows-button'),
+  printer: px16x32('printer'),
+  windowsButton: px16x32('windows-button'),
 
   // --- Taskbar --------------------------------------------------------------
   showDesktop: px16('show-desktop'),
 
   // --- Virtual filesystem ---------------------------------------------------
-  folderClosed: px16('folder-closed'),
-  folderOpen: px16('folder-open'),
-  downloadsFolder: px16('downloads-folder'),
-  desktop: px16('desktop'),
-  hardDrive: px16('hard-drive'),
-  floppyDrive: px16('floppy-drive'),
-  cdDrive: px16('cd-drive'),
-  networkNeighborhood: px16('network-neighborhood'),
+  folderClosed: px16x32('folder-closed'),
+  folderOpen: px16x32('folder-open'),
+  downloadsFolder: px16x32('downloads-folder'),
+  desktop: px16x32('desktop'),
+  hardDrive: px16x32('hard-drive'),
+  floppyDrive: px16x32('floppy-drive'),
+  cdDrive: px16x32('cd-drive'),
+  networkNeighborhood: px16x32('network-neighborhood'),
   recycleBin: px16x32('recycle-bin'),
   recycleBinFull: px16x32('recycle-bin-full'),
-  textFile: px16('text-file'),
+  textFile: px16x32('text-file'),
   documentFile: px16x32('document-file'),
   audioFile: px16x32('audio-file'),
-  midiFile: px16('midi-file'),
+  midiFile: px16x32('midi-file'),
   imageFile: px16x32('image-file'),
-  htmlFile: px16('html-file'),
+  htmlFile: px16x32('html-file'),
 } satisfies Record<string, IconAsset>
 
 export type IconName = keyof typeof ICON
+
+const largeIcons = new Map(Object.values(ICON).map(({ sm, lg }) => [sm, lg]))
+
+/** Resolve registered large artwork without assuming a sibling file exists. */
+export function getLargeIconPath(path: string): string {
+  return largeIcons.get(path) ?? path
+}
 
 /** Every registered icon path (both sizes), de-duplicated — used for preloading. */
 export function getAllIconPaths(): string[] {

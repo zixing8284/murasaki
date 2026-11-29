@@ -72,13 +72,13 @@ export const EXPLORER_TOOLBAR_ICONS = {
   backDisabled: '/icons/explorer/back-disabled.png',
   forward: '/icons/explorer/forward.png',
   forwardDisabled: '/icons/explorer/forward-disabled.png',
-  up: '/icons/explorer/up.png',
+  up: '/icons/explorer/upfolder.png',
   cut: '/icons/explorer/cut.png',
   copy: '/icons/explorer/copy.png',
   paste: '/icons/explorer/paste.png',
   properties: '/icons/explorer/properties.png',
-  views: '/icons/explorer/views.png',
-  folders: '/icons/explorer/folders.png',
+  views: '/icons/explorer/details.png',
+  folders: '/icons/explorer/foldersview.png',
   search: '/icons/search-file-16.png',
 } as const
 

@@ -14,13 +14,14 @@ import { MediaPlayerMenuBar } from './components/media-player-menu-bar'
 import { MediaPlayerStatusBar } from './components/media-player-status-bar'
 import { PlaylistPanel } from './components/playlist-panel'
 import { useMediaPlayerKeyboardShortcuts } from './hooks/use-media-player-keyboard-shortcuts'
+import { useMediaSession } from './hooks/use-media-session'
 import { useMediaPlayer } from './use-media-player'
 
 const SEEK_STEP_SECONDS = 5
 
 export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement | null {
   const player = useMediaPlayer()
-  const { loadLocalFile, seek, togglePlay } = player
+  const { seek, togglePlay } = player
   const { title, toggleMaximize } = useProcessActions()
   const windowCtx = useWindowContext()
   const processInfo = useProcess(windowId)
@@ -103,6 +104,11 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
     frame.style.height = `${nextHeight}px`
   }
 
+  const loadLocalFileRef = useRef(player.loadLocalFile)
+  useEffect(() => {
+    loadLocalFileRef.current = player.loadLocalFile
+  })
+
   useEffect(() => {
     title(windowId, currentTitle)
   }, [currentTitle, title, windowId])
@@ -124,6 +130,25 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
     onToggleFullscreen: handleToggleFullscreen,
   })
 
+  useMediaSession({
+    track: player.currentTrack,
+    playing: player.isPlaying,
+    currentTime: player.currentTime,
+    duration: player.duration,
+    playbackRate: player.playbackRate,
+    play: () => {
+      if (!player.isPlaying)
+        player.togglePlay()
+    },
+    pause: () => {
+      if (player.isPlaying)
+        player.togglePlay()
+    },
+    previous: player.previous,
+    next: player.next,
+    seek: player.seek,
+  })
+
   useEffect(() => {
     activeItemRef.current?.scrollIntoView({ block: 'nearest' })
   }, [currentTrackId])
@@ -141,7 +166,7 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
         return
 
       if (file) {
-        loadLocalFile(file, { replacePlaylist: true })
+        loadLocalFileRef.current(file, { replacePlaylist: true })
       }
 
       clearLaunchRequest()
@@ -156,16 +181,7 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
     clearLaunchRequest,
     getFile,
     launchRequest,
-    loadLocalFile,
   ])
-
-  // Keep the latest loaders in refs so the launch effect below can depend only
-  // on the launch identity — otherwise an unstable callback identity would
-  // re-run the effect on every render and reload the file in a loop.
-  const loadLocalFileRef = useRef(player.loadLocalFile)
-  useEffect(() => {
-    loadLocalFileRef.current = player.loadLocalFile
-  })
 
   // Load a file opened from the Explorer (virtual file system) on each fresh
   // launch of the singleton window.
@@ -199,7 +215,7 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
       <LocalMediaFileInput
         fileInputRef={player.fileInputRef}
         acceptedMediaTypes={player.acceptedMediaTypes}
-        onAddLocalFile={player.addLocalFile}
+        onAddLocalFiles={player.addLocalFiles}
       />
 
       <MediaPlayerMenuBar
@@ -234,6 +250,7 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
       >
         <MediaDisplay
           hasVideo={player.hasVideo}
+          track={player.currentTrack}
           stretchToFit={stretchToFit}
           videoAreaRef={videoAreaRef}
           mediaRefCallback={player.mediaRefCallback}
@@ -261,6 +278,9 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
           loading={player.loading}
           activeItemRef={activeItemRef}
           onPlayTrack={player.playTrack}
+          onAdd={player.openFilePicker}
+          onRemove={player.removeTrack}
+          onClear={player.clearPlaylist}
         />
       </div>
 
@@ -269,7 +289,7 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
         : (
             <MediaPlayerStatusBar
               currentTrackTitle={player.currentTrack?.title}
-              errorMessage={player.errorMessage}
+              errorMessage={player.errorMessage ?? (player.importing ? 'Checking media files...' : null)}
               formattedCurrentTime={player.formattedCurrentTime}
               formattedDuration={player.formattedDuration}
             />

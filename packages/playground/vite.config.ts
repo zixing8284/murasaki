@@ -11,6 +11,10 @@ import react, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { classifyAsset, MANIFEST_SCAN_ROOTS } from './src/lib/asset-tiers'
 
+// ---------------------------------------------------------------------------
+// Paths and PWA metadata
+// ---------------------------------------------------------------------------
+
 // Subpath prefix used by GitHub Pages (e.g. `/murasaki`). Local dev/build
 // stays at `/` unless `DEPLOY_BASE_PATH` is set. Always normalize to a
 // trailing slash so `import.meta.env.BASE_URL` follows Vite's contract.
@@ -33,6 +37,10 @@ const webManifestRequestPath = `${base.replace(/\/$/, '')}${webManifestPublicPat
 const THEME_COLOR = '#008080'
 const APP_NAME = 'murasaki\'s Windows 98 Desktop'
 const APP_SHORT_NAME = 'murasaki 98'
+
+// ---------------------------------------------------------------------------
+// Vite configuration
+// ---------------------------------------------------------------------------
 
 export default defineConfig({
   root: '.',
@@ -61,6 +69,10 @@ export default defineConfig({
     assetsInlineLimit: 1024 * 4, // 4kb
   },
 })
+
+// ---------------------------------------------------------------------------
+// Embedded documentation routes
+// ---------------------------------------------------------------------------
 
 function embeddedDocsRoutePlugin(): Plugin {
   return {
@@ -145,19 +157,67 @@ function isInsideEmbeddedDocsRoot(filePath: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Playground asset manifest + PWA web app manifest
-//
-// Scans the public dirs in `MANIFEST_SCAN_ROOTS`, hashes each file, and
-// classifies it into a tier via the single `asset-tiers` policy. At build
-// time the hashed app-shell outputs (JS/CSS/HTML) are added as the `shell`
-// tier so the service worker can precache them for offline boot. The
-// manifest is also served by the dev/preview middleware so dev runs
-// exercise the same fetch path; the startup provisioner and service worker
-// both read it.
-//
-// The same plugin emits the PWA `manifest.webmanifest` and injects its
-// `<link rel="manifest">` / theme-color / apple-touch-icon tags into the
-// HTML shell, all resolved relative to Vite's `base`.
+// Asset and PWA manifest plugin
+// ---------------------------------------------------------------------------
+
+function playgroundAssetManifestPlugin(): Plugin {
+  return {
+    name: 'murasaki-playground-asset-manifest',
+    configureServer(server) {
+      attachDevManifestMiddleware(server)
+    },
+    transformIndexHtml() {
+      return webManifestHtmlTags()
+    },
+    generateBundle(_options, bundle) {
+      const shell = collectShellAssets(bundle)
+      this.emitFile({
+        type: 'asset',
+        fileName: manifestPublicPath.replace(/^\//, ''),
+        source: finalizeAssetManifest(buildBaseManifest(), shell),
+      })
+      this.emitFile({
+        type: 'asset',
+        fileName: webManifestPublicPath.replace(/^\//, ''),
+        source: JSON.stringify(buildWebManifest(), null, 2),
+      })
+    },
+  }
+}
+
+// Only dev needs middleware: preview and production serve the built manifests.
+function attachDevManifestMiddleware(server: { middlewares: Connect.Server }): void {
+  const assetManifestHandler: Connect.NextHandleFunction = (request, response, next) => {
+    if (request.url == null)
+      return next()
+    const [requestPath] = request.url.split('?')
+    if (requestPath !== manifestRequestPath)
+      return next()
+    // Dev has no build outputs, so the shell tier is empty here.
+    response.statusCode = 200
+    response.setHeader('Content-Type', 'application/json; charset=utf-8')
+    response.setHeader('Cache-Control', 'no-cache')
+    response.end(finalizeAssetManifest(buildBaseManifest(), []))
+  }
+
+  const webManifestHandler: Connect.NextHandleFunction = (request, response, next) => {
+    if (request.url == null)
+      return next()
+    const [requestPath] = request.url.split('?')
+    if (requestPath !== webManifestRequestPath)
+      return next()
+    response.statusCode = 200
+    response.setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
+    response.setHeader('Cache-Control', 'no-cache')
+    response.end(JSON.stringify(buildWebManifest(), null, 2))
+  }
+
+  server.middlewares.use(assetManifestHandler)
+  server.middlewares.use(webManifestHandler)
+}
+
+// ---------------------------------------------------------------------------
+// Offline asset manifest
 // ---------------------------------------------------------------------------
 
 interface ManifestAsset {
@@ -173,113 +233,53 @@ interface PlaygroundAssetsManifest {
   groups: Record<AssetTier, string[]>
 }
 
-function playgroundAssetManifestPlugin(): Plugin {
-  const buildBaseManifest = (): PlaygroundAssetsManifest => {
-    const assets: ManifestAsset[] = []
+// Scan and classify public assets for the startup provisioner and service worker.
+function buildBaseManifest(): PlaygroundAssetsManifest {
+  const assets: ManifestAsset[] = []
 
-    for (const root of MANIFEST_SCAN_ROOTS) {
-      const absoluteRoot = resolve(publicRoot, root)
-      if (!existsSync(absoluteRoot))
-        continue
-      walkFiles(absoluteRoot, (file) => {
-        const stat = statSync(file)
-        const buffer = readFileSync(file)
-        const hash = createHash('sha1').update(buffer).digest('hex').slice(0, 16)
-        const relPath = `/${relative(publicRoot, file).split(sep).join(posix.sep)}`
-        assets.push({
-          path: relPath,
-          size: stat.size,
-          hash,
-          group: classifyAsset(relPath, stat.size),
-        })
+  for (const root of MANIFEST_SCAN_ROOTS) {
+    const absoluteRoot = resolve(publicRoot, root)
+    if (!existsSync(absoluteRoot))
+      continue
+    walkFiles(absoluteRoot, (file) => {
+      const stat = statSync(file)
+      const buffer = readFileSync(file)
+      const hash = createHash('sha1').update(buffer).digest('hex').slice(0, 16)
+      const relPath = `/${relative(publicRoot, file).split(sep).join(posix.sep)}`
+      assets.push({
+        path: relPath,
+        size: stat.size,
+        hash,
+        group: classifyAsset(relPath, stat.size),
       })
-    }
-
-    assets.sort((a, b) => a.path.localeCompare(b.path))
-
-    return {
-      version: '',
-      assets,
-      groups: {
-        shell: [],
-        critical: assets.filter(a => a.group === 'critical').map(a => a.path),
-        warm: assets.filter(a => a.group === 'warm').map(a => a.path),
-        programs: assets.filter(a => a.group === 'programs').map(a => a.path),
-      },
-    }
+    })
   }
 
-  // Finalize with the app-shell tier and a version that folds in the shell
-  // filenames — so a code-only change (new hashed JS/CSS) invalidates the
-  // runtime cache even when no image changed.
-  const finalize = (manifest: PlaygroundAssetsManifest, shell: string[]): string => {
-    manifest.groups.shell = shell
-    manifest.version = createHash('sha1')
-      .update([
-        ...manifest.assets.map(a => `${a.path}:${a.hash}`),
-        ...shell,
-      ].join('\n'))
-      .digest('hex')
-      .slice(0, 16)
-    return JSON.stringify(manifest, null, 2)
-  }
-
-  const assetManifestHandler: Connect.NextHandleFunction = (request, response, next) => {
-    if (request.url == null)
-      return next()
-    const [requestPath] = request.url.split('?')
-    if (requestPath !== manifestRequestPath)
-      return next()
-    // Dev has no build outputs, so the shell tier is empty here.
-    response.statusCode = 200
-    response.setHeader('Content-Type', 'application/json; charset=utf-8')
-    response.setHeader('Cache-Control', 'no-cache')
-    response.end(finalize(buildBaseManifest(), []))
-  }
-
-  const webManifestHandler: Connect.NextHandleFunction = (request, response, next) => {
-    if (request.url == null)
-      return next()
-    const [requestPath] = request.url.split('?')
-    if (requestPath !== webManifestRequestPath)
-      return next()
-    response.statusCode = 200
-    response.setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
-    response.setHeader('Cache-Control', 'no-cache')
-    response.end(JSON.stringify(buildWebManifest(), null, 2))
-  }
-
-  // Only needed in dev, where there are no built files to serve. In preview /
-  // production the emitted `playground-assets.json` (with its `shell` tier)
-  // and `manifest.webmanifest` are served statically, so the middleware must
-  // not shadow them with a dev-shaped, shell-less manifest.
-  const attachDevMiddleware = (server: { middlewares: Connect.Server }): void => {
-    server.middlewares.use(assetManifestHandler)
-    server.middlewares.use(webManifestHandler)
-  }
+  assets.sort((a, b) => a.path.localeCompare(b.path))
 
   return {
-    name: 'murasaki-playground-asset-manifest',
-    configureServer(server) {
-      attachDevMiddleware(server)
-    },
-    transformIndexHtml() {
-      return webManifestHtmlTags()
-    },
-    generateBundle(_options, bundle) {
-      const shell = collectShellAssets(bundle)
-      this.emitFile({
-        type: 'asset',
-        fileName: manifestPublicPath.replace(/^\//, ''),
-        source: finalize(buildBaseManifest(), shell),
-      })
-      this.emitFile({
-        type: 'asset',
-        fileName: webManifestPublicPath.replace(/^\//, ''),
-        source: JSON.stringify(buildWebManifest(), null, 2),
-      })
+    version: '',
+    assets,
+    groups: {
+      shell: [],
+      critical: assets.filter(a => a.group === 'critical').map(a => a.path),
+      warm: assets.filter(a => a.group === 'warm').map(a => a.path),
+      programs: assets.filter(a => a.group === 'programs').map(a => a.path),
     },
   }
+}
+
+// Include shell filenames in the version so code-only changes invalidate caches.
+function finalizeAssetManifest(manifest: PlaygroundAssetsManifest, shell: string[]): string {
+  manifest.groups.shell = shell
+  manifest.version = createHash('sha1')
+    .update([
+      ...manifest.assets.map(a => `${a.path}:${a.hash}`),
+      ...shell,
+    ].join('\n'))
+    .digest('hex')
+    .slice(0, 16)
+  return JSON.stringify(manifest, null, 2)
 }
 
 // App-shell tier: the hashed JS/CSS and HTML entry points that must be
@@ -296,6 +296,25 @@ function collectShellAssets(bundle: Record<string, unknown>): string[] {
   }
   return [...shell].sort((a, b) => a.localeCompare(b))
 }
+
+function walkFiles(dir: string, onFile: (filePath: string) => void): void {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) {
+      continue
+    }
+    const child = resolve(dir, entry.name)
+    if (entry.isDirectory()) {
+      walkFiles(child, onFile)
+    }
+    else if (entry.isFile()) {
+      onFile(child)
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// PWA web manifest and HTML metadata
+// ---------------------------------------------------------------------------
 
 function buildWebManifest(): Record<string, unknown> {
   return {
@@ -349,6 +368,11 @@ function webManifestHtmlTags(): HtmlTagDescriptor[] {
     },
     {
       tag: 'meta',
+      attrs: { name: 'mobile-web-app-capable', content: 'yes' },
+      injectTo: 'head',
+    },
+    {
+      tag: 'meta',
       attrs: { name: 'apple-mobile-web-app-capable', content: 'yes' },
       injectTo: 'head',
     },
@@ -363,19 +387,4 @@ function webManifestHtmlTags(): HtmlTagDescriptor[] {
       injectTo: 'head',
     },
   ]
-}
-
-function walkFiles(dir: string, onFile: (filePath: string) => void): void {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name.startsWith('.')) {
-      continue
-    }
-    const child = resolve(dir, entry.name)
-    if (entry.isDirectory()) {
-      walkFiles(child, onFile)
-    }
-    else if (entry.isFile()) {
-      onFile(child)
-    }
-  }
 }

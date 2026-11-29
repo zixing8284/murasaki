@@ -14,11 +14,13 @@ export function MediaImportErrorDialog({
   onClose,
 }: MediaImportErrorDialogProps): ReactElement {
   return (
-    <DialogWindow title="Media Import Error" onClose={onClose}>
+    <DialogWindow title={fileName ? 'Media Import Error' : 'Media Import'} onClose={onClose}>
       <div className="flex w-80 max-w-[90vw] flex-col gap-3 p-4">
         <div className="space-y-1">
-          <p className="font-bold">Could not open local media file</p>
-          <p className="truncate text-(--gray-text)">{fileName}</p>
+          <p className="font-bold">{fileName ? 'Could not open local media file' : 'Media import'}</p>
+          {fileName
+            ? <p className="truncate text-(--gray-text)">{fileName}</p>
+            : null}
         </div>
 
         <Divider />

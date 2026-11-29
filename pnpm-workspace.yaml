@@ -20,6 +20,7 @@ catalog:
   '@vercel/analytics': ^2.0.1
   class-variance-authority: ^0.7.1
   clsx: ^2.1.1
+  music-metadata: ^13.0.2
   nextra: ^4.6.1
   nextra-theme-docs: ^4.6.1
   tailwind-merge: ^3.4.0

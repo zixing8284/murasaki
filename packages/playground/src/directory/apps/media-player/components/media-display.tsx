@@ -1,4 +1,5 @@
 import type { ReactElement, RefObject } from 'react'
+import type { Track } from '../media-manager'
 import { useEffect, useRef } from 'react'
 import { assetPath } from '../../../../lib/asset-path'
 import { MEDIA_PLAYER_EMPTY_BACKGROUND } from '../../../../lib/playground-assets'
@@ -12,6 +13,7 @@ const SINGLE_CLICK_DELAY_MS = 200
 
 interface MediaDisplayProps {
   hasVideo: boolean
+  track: Track | null
   stretchToFit: boolean
   videoAreaRef: RefObject<HTMLDivElement | null>
   mediaRefCallback: (element: HTMLVideoElement | null) => void
@@ -21,6 +23,7 @@ interface MediaDisplayProps {
 
 export function MediaDisplay({
   hasVideo,
+  track,
   stretchToFit,
   videoAreaRef,
   mediaRefCallback,
@@ -89,14 +92,31 @@ export function MediaDisplay({
       </video>
       {hasVideo
         ? null
-        : (
-            <img
-              src={EMPTY_STATE_ICON_SRC}
-              alt=""
-              aria-hidden="true"
-              className="pointer-events-none select-none pixelated w-40 max-w-[72%] h-auto"
-            />
-          )}
+        : track && (track.artist || track.album || track.artwork)
+          ? (
+              <div className="flex min-w-0 max-w-full items-center gap-3 p-3 text-white">
+                {track.artwork
+                  ? <img src={track.artwork} alt="" className="size-20 shrink-0 object-contain" />
+                  : null}
+                <div className="min-w-0">
+                  <div className="truncate">{track.title}</div>
+                  {track.artist
+                    ? <div className="truncate">{track.artist}</div>
+                    : null}
+                  {track.album
+                    ? <div className="truncate">{track.album}</div>
+                    : null}
+                </div>
+              </div>
+            )
+          : (
+              <img
+                src={EMPTY_STATE_ICON_SRC}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none select-none pixelated w-40 max-w-[72%] h-auto"
+              />
+            )}
     </div>
   )
 }

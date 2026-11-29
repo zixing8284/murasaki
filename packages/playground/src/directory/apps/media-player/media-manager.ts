@@ -3,6 +3,9 @@ export interface Track {
   title: string
   url: string
   artist?: string
+  album?: string
+  artwork?: string
+  fileKey?: string
   duration?: number
   type?: 'audio' | 'video'
 }
@@ -191,7 +194,7 @@ export class MediaManager {
     })
 
     on('play', () => {
-      this.updateState({ isPlaying: true })
+      this.updateState({ isPlaying: true, errorMessage: null })
     })
 
     on('pause', () => {
@@ -285,13 +288,38 @@ export class MediaManager {
     try {
       await this.mediaElement?.play()
     }
-    catch {
-      this.updateState({ isPlaying: false })
+    catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError')
+        return
+      console.warn('Media playback could not start:', error)
+      this.updateState({ isPlaying: false, loading: false, errorMessage: 'Playback could not start. Press Play to try again.' })
     }
   }
 
   pause(): void {
     this.mediaElement?.pause()
+  }
+
+  clear(): void {
+    this.clearLoadTimeout()
+    const el = this.mediaElement
+    this.currentSrc = ''
+    if (el) {
+      el.pause()
+      el.removeAttribute('src')
+      el.load()
+    }
+    this.updateState({
+      currentTrack: null,
+      currentTime: 0,
+      duration: 0,
+      isPlaying: false,
+      loading: false,
+      errorMessage: null,
+      hasVideo: false,
+      videoWidth: 0,
+      videoHeight: 0,
+    })
   }
 
   seek(time: number): void {

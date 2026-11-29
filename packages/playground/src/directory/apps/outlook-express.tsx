@@ -15,6 +15,7 @@ import {
 import { useState } from 'react'
 import { useProcessActions } from '../../contexts/process/hooks'
 import { assetPath } from '../../lib/asset-path'
+import { ICON } from '../../lib/icons'
 import { InactiveClickGuard } from '../../shell/window/inactive-click-guard'
 import { DialogWindow } from '../shared/dialog-window'
 
@@ -25,9 +26,9 @@ function AboutDialog({ onClose }: { onClose: () => void }): ReactElement {
     <DialogWindow title="About Outlook Express" onClose={onClose}>
       <div className="flex flex-col items-center gap-3 p-4 w-64">
         <img
-          src={assetPath('/icons/outlook-express-16.png')}
+          src={assetPath(ICON.outlookExpress.lg)}
           alt=""
-          className="size-12 pixelated"
+          className="size-8 pixelated"
           draggable={false}
         />
         <div className="text-center">

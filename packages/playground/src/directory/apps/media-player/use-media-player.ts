@@ -62,6 +62,7 @@ interface LocalImportError {
 export interface UseMediaPlayerResult {
   isPlaying: boolean
   loading: boolean
+  importing: boolean
   errorMessage: string | null
   localImportError: LocalImportError | null
   currentTime: number
@@ -96,7 +97,9 @@ export interface UseMediaPlayerResult {
   toggleMute: () => void
   setPlaybackRate: (rate: number) => void
   loadLocalFile: (file: File, options?: { replacePlaylist?: boolean }) => void
-  addLocalFile: (file: File) => void
+  addLocalFiles: (files: File[]) => void
+  removeTrack: (track: Track) => void
+  clearPlaylist: () => void
   clearLocalImportError: () => void
   openFilePicker: () => void
   getMediaElement: () => HTMLMediaElement | null
@@ -180,7 +183,7 @@ async function probeLocalMediaFile(file: File, trackType: 'audio' | 'video'): Pr
 export function useMediaPlayer(): UseMediaPlayerResult {
   const [mediaState, setMediaState] = useState<MediaState | null>(null)
   const [localImportError, setLocalImportError] = useState<LocalImportError | null>(null)
-  const [pendingTrackId, setPendingTrackId] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
   const [model, setModel] = useState<PlayerState>(() => ({
     playlist: [],
     currentIndex: -1,
@@ -193,10 +196,16 @@ export function useMediaPlayer(): UseMediaPlayerResult {
   const objectUrlsRef = useRef<Set<string>>(new Set())
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const localImportSeqRef = useRef(0)
+  const modelRef = useRef(model)
+
+  useLayoutEffect(() => {
+    modelRef.current = model
+  }, [model])
 
   useEffect(() => {
     const manager = acquireManager()
     const objectUrls = objectUrlsRef.current
+    const importSequence = localImportSeqRef
     managerRef.current = manager
     // Attach element if already mounted (ref callback fires before this effect)
     if (mediaRef.current) {
@@ -218,6 +227,7 @@ export function useMediaPlayer(): UseMediaPlayerResult {
       setMediaState(state)
     })
     return () => {
+      importSequence.current++
       unsubscribe()
       managerRef.current = null
       releaseManager()
@@ -388,99 +398,215 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     }
   }
 
-  const loadLocalFile = (file: File, options?: { replacePlaylist?: boolean }): void => {
+  const loadLocalFiles = (files: File[], options?: { replacePlaylist?: boolean }): void => {
     const requestId = ++localImportSeqRef.current
     setLocalImportError(null)
-    const type = detectTrackType(file)
-    const pendingTrack: Track = {
-      id: `local-${nextLocalId++}`,
-      title: file.name.replace(/\.[^.]+$/, ''),
-      url: '',
-      type,
-    }
-
-    if (options?.replacePlaylist) {
-      for (const url of objectUrlsRef.current) {
-        URL.revokeObjectURL(url)
-      }
-      objectUrlsRef.current.clear()
-    }
-
-    setModel((prev) => {
-      const basePlaylist = options?.replacePlaylist
-        ? []
-        : prev.playlist
-      const newPlaylist = [...basePlaylist, pendingTrack]
-      const newIndex = newPlaylist.length - 1
-      return {
-        ...prev,
-        playlist: newPlaylist,
-        currentIndex: newIndex,
-        playOrderIndices: Array.from({ length: newPlaylist.length }, (_, i) => i),
-      }
-    })
-    setPendingTrackId(pendingTrack.id)
+    setImporting(true)
 
     void (async () => {
-      const probeError = await probeLocalMediaFile(file, type)
+      const existingKeys = new Set(options?.replacePlaylist
+        ? []
+        : modelRef.current.playlist.map(track => track.fileKey))
+      const accepted: Array<{ file: File, type: 'audio' | 'video', fileKey: string }> = []
+      let firstError: LocalImportError | null = null
+      let failed = 0
+      let duplicates = 0
 
-      const removePendingTrack = (): void => {
-        setModel((prev) => {
-          const pendingIndex = prev.playlist.findIndex(track => track.id === pendingTrack.id)
-          if (pendingIndex === -1)
-            return prev
-          const nextPlaylist = prev.playlist.filter(track => track.id !== pendingTrack.id)
-          let nextCurrentIndex = prev.currentIndex
-          if (pendingIndex < prev.currentIndex) {
-            nextCurrentIndex = prev.currentIndex - 1
-          }
-          else if (pendingIndex === prev.currentIndex) {
-            nextCurrentIndex = nextPlaylist.length > 0
-              ? Math.min(pendingIndex, nextPlaylist.length - 1)
-              : -1
-          }
-          return {
-            ...prev,
-            playlist: nextPlaylist,
-            currentIndex: nextCurrentIndex,
-            playOrderIndices: Array.from({ length: nextPlaylist.length }, (_, i) => i),
-          }
+      for (const file of files) {
+        const fileKey = JSON.stringify([file.name, file.size, file.lastModified])
+        if (existingKeys.has(fileKey)) {
+          duplicates++
+          continue
+        }
+        existingKeys.add(fileKey)
+        const type = detectTrackType(file)
+        let error: string | null
+        try {
+          error = await probeLocalMediaFile(file, type)
+        }
+        catch (cause) {
+          console.warn(`Could not check media file ${file.name}:`, cause)
+          error = 'The browser could not check this media file.'
+        }
+        if (requestId !== localImportSeqRef.current)
+          return
+        if (error) {
+          failed++
+          firstError ??= { fileName: file.name, message: error }
+          continue
+        }
+        accepted.push({ file, type, fileKey })
+      }
+
+      if (firstError) {
+        const summary = [
+          failed > 1
+            ? `${failed} files could not be opened.`
+            : '',
+          duplicates
+            ? `${duplicates} duplicate file(s) were skipped.`
+            : '',
+        ].filter(Boolean).join(' ')
+        setLocalImportError({
+          ...firstError,
+          message: [firstError.message, summary].filter(Boolean).join(' '),
         })
-        setPendingTrackId(null)
       }
-
-      if (requestId !== localImportSeqRef.current) {
-        removePendingTrack()
+      else if (duplicates) {
+        setLocalImportError({ fileName: '', message: `${duplicates} file(s) already in the playlist were skipped.` })
+      }
+      setImporting(false)
+      if (!accepted.length)
         return
+
+      if (options?.replacePlaylist) {
+        managerRef.current?.clear()
+        for (const url of objectUrlsRef.current)
+          URL.revokeObjectURL(url)
+        objectUrlsRef.current.clear()
       }
 
-      if (probeError) {
-        removePendingTrack()
-        setLocalImportError({ fileName: file.name, message: probeError })
-        return
-      }
-
-      const objectUrl = URL.createObjectURL(file)
-      objectUrlsRef.current.add(objectUrl)
-      const track: Track = { ...pendingTrack, url: objectUrl }
-
-      setModel((prev) => {
-        const index = prev.playlist.findIndex(item => item.id === pendingTrack.id)
-        if (index === -1)
-          return prev
-        const nextPlaylist = [...prev.playlist]
-        nextPlaylist[index] = track
-        return { ...prev, playlist: nextPlaylist, currentIndex: index }
+      const tracks = accepted.map(({ file, type, fileKey }) => {
+        const url = URL.createObjectURL(file)
+        objectUrlsRef.current.add(url)
+        return {
+          id: `local-${nextLocalId++}`,
+          title: file.name.replace(/\.[^.]+$/, ''),
+          url,
+          type,
+          fileKey,
+        }
       })
+      setModel((prev) => {
+        const base = options?.replacePlaylist
+          ? []
+          : prev.playlist
+        const playlist = [
+          ...base,
+          ...tracks,
+        ]
+        const order = options?.replacePlaylist
+          ? []
+          : [...prev.playOrderIndices]
+        for (let index = base.length; index < playlist.length; index++) {
+          const position = prev.shuffle
+            ? index === base.length
+              ? 0
+              : 1 + Math.floor(Math.random() * order.length)
+            : order.length
+          order.splice(position, 0, index)
+        }
+        return {
+          ...prev,
+          playlist,
+          currentIndex: base.length,
+          playOrderIndices: order,
+        }
+      })
+      managerRef.current?.loadAndPlay(tracks[0])
 
-      managerRef.current?.loadAndPlay(track)
-      setPendingTrackId(null)
+      void (async () => {
+        for (const [index, item] of accepted.entries()) {
+          if (item.type !== 'audio')
+            continue
+          try {
+            const { parseBlob } = await import('music-metadata')
+            const metadata = await parseBlob(item.file, { duration: false })
+            const track = tracks[index]
+            if (!objectUrlsRef.current.has(track.url))
+              continue
+            const picture = metadata.common.picture?.[0]
+            const artwork = picture
+              ? URL.createObjectURL(new Blob([
+                  new Uint8Array(picture.data),
+                ], { type: picture.format }))
+              : undefined
+            if (artwork)
+              objectUrlsRef.current.add(artwork)
+            setModel((prev) => {
+              const trackIndex = prev.playlist.findIndex(entry => entry.id === track.id)
+              if (trackIndex < 0)
+                return prev
+              const playlist = [...prev.playlist]
+              playlist[trackIndex] = {
+                ...playlist[trackIndex],
+                title: metadata.common.title || track.title,
+                artist: metadata.common.artist,
+                album: metadata.common.album,
+                artwork,
+              }
+              return { ...prev, playlist }
+            })
+          }
+          catch (error) {
+            console.warn(`Could not read metadata for ${item.file.name}:`, error)
+          }
+        }
+      })()
     })()
   }
 
-  /** Add a local file to the playlist and auto-play it */
-  const addLocalFile = (file: File): void => {
-    loadLocalFile(file)
+  const loadLocalFile = (file: File, options?: { replacePlaylist?: boolean }): void => {
+    loadLocalFiles([file], options)
+  }
+
+  const releaseTrack = (track: Track): void => {
+    for (const url of [track.url, track.artwork]) {
+      if (url && objectUrlsRef.current.delete(url))
+        URL.revokeObjectURL(url)
+    }
+  }
+
+  const removeTrack = (track: Track): void => {
+    const index = model.playlist.findIndex(item => item.id === track.id)
+    if (index < 0)
+      return
+    const isCurrent = mediaState?.currentTrack?.id === track.id
+    const nextTrack = isCurrent && model.playlist.length > 1
+      ? getAdjacentTrack(1, true)
+      : null
+    if (isCurrent) {
+      if (nextTrack && nextTrack.id !== track.id) {
+        if (mediaState?.isPlaying)
+          void managerRef.current?.loadAndPlay(nextTrack)
+        else
+          managerRef.current?.loadTrack(nextTrack)
+      }
+      else {
+        managerRef.current?.clear()
+      }
+    }
+    releaseTrack(track)
+    setModel((prev) => {
+      const removedIndex = prev.playlist.findIndex(item => item.id === track.id)
+      if (removedIndex < 0)
+        return prev
+      const playlist = prev.playlist.filter(item => item.id !== track.id)
+      const currentId = isCurrent ? nextTrack?.id : prev.playlist[prev.currentIndex]?.id
+      return {
+        ...prev,
+        playlist,
+        currentIndex: playlist.findIndex(item => item.id === currentId),
+        playOrderIndices: prev.playOrderIndices.filter(i => i !== removedIndex).map(i => i > removedIndex
+          ? i - 1
+          : i),
+      }
+    })
+  }
+
+  const clearPlaylist = (): void => {
+    localImportSeqRef.current++
+    setImporting(false)
+    managerRef.current?.clear()
+    for (const url of objectUrlsRef.current)
+      URL.revokeObjectURL(url)
+    objectUrlsRef.current.clear()
+    setModel(prev => ({
+      ...prev,
+      playlist: [],
+      currentIndex: -1,
+      playOrderIndices: [],
+    }))
   }
 
   const clearLocalImportError = (): void => {
@@ -550,16 +676,14 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     ? (mediaState.currentTime / mediaState.duration) * 100
     : 0
 
-  const pendingTrack = pendingTrackId
-    ? (model.playlist.find(track => track.id === pendingTrackId) ?? null)
-    : null
-  const currentTrack = mediaState?.currentTrack ?? pendingTrack
+  const currentTrack = model.playlist.find(track => track.id === mediaState?.currentTrack?.id) ?? mediaState?.currentTrack ?? null
   const hasVideo = mediaState?.hasVideo ?? false
 
   return {
     // Media state
     isPlaying: mediaState?.isPlaying ?? false,
-    loading: (mediaState?.loading ?? false) || pendingTrackId !== null,
+    loading: (mediaState?.loading ?? false) || importing,
+    importing,
     errorMessage: mediaState?.errorMessage ?? null,
     localImportError,
     currentTime: mediaState?.currentTime ?? 0,
@@ -600,7 +724,9 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     toggleMute,
     setPlaybackRate,
     loadLocalFile,
-    addLocalFile,
+    addLocalFiles: files => loadLocalFiles(files),
+    removeTrack,
+    clearPlaylist,
     clearLocalImportError,
     openFilePicker,
 

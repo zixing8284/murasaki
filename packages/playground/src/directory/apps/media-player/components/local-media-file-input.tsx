@@ -3,19 +3,19 @@ import type { ChangeEvent, ReactElement, RefObject } from 'react'
 interface LocalMediaFileInputProps {
   fileInputRef: RefObject<HTMLInputElement | null>
   acceptedMediaTypes: string
-  onAddLocalFile: (file: File) => void
+  onAddLocalFiles: (files: File[]) => void
 }
 
 export function LocalMediaFileInput({
   fileInputRef,
   acceptedMediaTypes,
-  onAddLocalFile,
+  onAddLocalFiles,
 }: LocalMediaFileInputProps): ReactElement {
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>): void => {
-    const file = event.target.files?.[0]
+    const files = Array.from(event.target.files ?? [])
 
-    if (file)
-      onAddLocalFile(file)
+    if (files.length)
+      onAddLocalFiles(files)
 
     event.target.value = ''
   }
@@ -25,6 +25,7 @@ export function LocalMediaFileInput({
       ref={fileInputRef}
       type="file"
       accept={acceptedMediaTypes}
+      multiple
       className="hidden"
       aria-label="Add media file"
       onChange={handleFileChange}

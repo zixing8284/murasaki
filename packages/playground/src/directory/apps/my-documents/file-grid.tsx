@@ -5,14 +5,10 @@ import { useEffect, useRef, useState } from 'react'
 import { IconTile } from '../../../components/icon-tile'
 import { useVfsImageSrc } from '../../../contexts/file-system'
 import { assetPath } from '../../../lib/asset-path'
+import { getLargeIconPath } from '../../../lib/icons'
 import { formatModified, formatSize } from './filesystem'
 
 export type FileGridView = 'large' | 'small' | 'list' | 'details' | 'thumbnails'
-
-/** Swap a 16px icon path for its 32px sibling (flat `{name}-{size}.png`). */
-function largeIcon(path: string): string {
-  return path.replace(/-16\.png$/, '-32.png')
-}
 
 /** Inline editor shown over a node's label while renaming. */
 function RenameInput({ initial, onCommit, onCancel }: {
@@ -89,7 +85,7 @@ function Thumbnail({ node }: { node: VfsNode }): ReactElement {
     )
   }
   return (
-    <img src={assetPath(largeIcon(node.icon))} alt="" draggable={false} className="pointer-events-auto size-8 shrink-0 pixelated" />
+    <img src={assetPath(getLargeIconPath(node.icon))} alt="" draggable={false} className="pointer-events-auto size-8 shrink-0 pixelated" />
   )
 }
 
@@ -130,7 +126,7 @@ function IconItem({ node, view, selected, renaming, onSelect, onOpen, onRenameCo
           : (
               <img
                 src={assetPath(large
-                  ? largeIcon(node.icon)
+                  ? getLargeIconPath(node.icon)
                   : node.icon)}
                 alt=""
                 className={`${large ? 'size-8' : 'size-4'} shrink-0 pixelated`}

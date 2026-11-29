@@ -13,7 +13,7 @@ const fieldPanelVariants = cva(
     'before:shadow-(--shadow-border-field)',
     'before:pointer-events-none',
     'before:z-[1]',
-    'p-0.5',
+    'p-[2px]',
     'overflow-hidden',
   ],
   {
@@ -56,7 +56,7 @@ export function FieldPanel({
       aria-disabled={disabled || undefined}
       {...props}
     >
-      <ScrollArea className="size-full">
+      <ScrollArea className="size-full p-0">
         {children}
       </ScrollArea>
     </div>

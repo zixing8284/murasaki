@@ -75,4 +75,21 @@ describe('field-panel', () => {
     const el = screen.getByTestId('panel')
     expect(el.element().hasAttribute('aria-disabled')).toBe(false)
   })
+
+  it('keeps scrolling content and scrollbars inside the sunken frame', async () => {
+    const screen = await render(
+      <FieldPanel data-testid="panel" variant="sunken" className="h-[100px] w-[200px]">
+        <div className="h-[300px] w-[400px] bg-red-500" />
+      </FieldPanel>,
+    )
+    const root = screen.getByTestId('panel').element()
+    await expect.poll(() => root.querySelector('[data-murasaki-corner]')).not.toBeNull()
+    const viewport = root.querySelector<HTMLElement>('[data-murasaki-scrollbar-id]')!
+    const vertical = root.querySelector<HTMLElement>('[data-murasaki-vbar]')!
+    const horizontal = root.querySelector<HTMLElement>('[data-murasaki-hbar]')!
+    expect(viewport.getBoundingClientRect().right).toBe(vertical.getBoundingClientRect().left)
+    expect(viewport.getBoundingClientRect().bottom).toBe(horizontal.getBoundingClientRect().top)
+    viewport.scrollTo(100, 100)
+    await expect.poll(() => viewport.scrollTop).toBe(100)
+  })
 })

@@ -78,4 +78,28 @@ describe('table', () => {
     expect(screen.getByTestId('header').element().getAttribute('data-slot')).toBe('table-header')
     expect(screen.getByTestId('body').element().getAttribute('data-slot')).toBe('table-body')
   })
+
+  it('keeps the header sticky inside the framed scroll viewport', async () => {
+    const screen = await render(
+      <Table containerClassName="h-[80px] w-[120px]">
+        <TableHeader>
+          <TableRow>
+            <TableHead data-testid="head">Header</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {Array.from({ length: 20 }, (_, index) => (
+            <TableRow key={index}>
+              <TableCell>{`Row ${index}`}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>,
+    )
+    const head = screen.getByTestId('head').element()
+    const viewport = head.closest<HTMLElement>('[data-murasaki-scrollbar-id]')!
+    viewport.scrollTop = 100
+    await expect.poll(() => viewport.scrollTop).toBe(100)
+    expect(head.getBoundingClientRect().top).toBe(viewport.getBoundingClientRect().top)
+  })
 })

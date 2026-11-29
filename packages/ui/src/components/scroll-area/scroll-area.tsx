@@ -71,20 +71,26 @@ export function ScrollArea({
 
   return (
     <ScrollAreaContext value={contextValue}>
-      <div className={cn('relative', className)} {...props}>
-        <div
-          ref={viewportRef}
-          className={cnPure('size-full overflow-auto box-border')}
-          style={{
-            paddingRight: hasVertical ? BAR_SIZE : undefined,
-            paddingBottom: hasHorizontal ? BTN_HEIGHT : undefined,
-          }}
-        >
-          {children}
+      <div className={cn('relative box-border p-[2px]', className)} {...props}>
+        <div className="relative size-full">
+          <div
+            ref={viewportRef}
+            className={cnPure('overflow-auto box-border')}
+            style={{
+              width: hasVertical
+                ? `calc(100% - ${BAR_SIZE}px)`
+                : '100%',
+              height: hasHorizontal
+                ? `calc(100% - ${BTN_HEIGHT}px)`
+                : '100%',
+            }}
+          >
+            {children}
+          </div>
+          <ScrollAreaScrollbar orientation="vertical" />
+          <ScrollAreaScrollbar orientation="horizontal" />
+          <ScrollAreaCorner />
         </div>
-        <ScrollAreaScrollbar orientation="vertical" />
-        <ScrollAreaScrollbar orientation="horizontal" />
-        <ScrollAreaCorner />
       </div>
     </ScrollAreaContext>
   )
@@ -112,12 +118,14 @@ export function ScrollAreaLegacy({
   useScrollbar(viewportRef)
 
   return (
-    <div className={cn('relative', className)} {...props}>
-      <div
-        ref={viewportRef}
-        className={cnPure('size-full overflow-auto')}
-      >
-        {children}
+    <div className={cn('relative box-border p-[2px]', className)} {...props}>
+      <div className="relative size-full">
+        <div
+          ref={viewportRef}
+          className={cnPure('size-full overflow-auto')}
+        >
+          {children}
+        </div>
       </div>
     </div>
   )

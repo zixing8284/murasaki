@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { ScrollArea, ScrollAreaLegacy } from '../src'
+import { page } from 'vitest/browser'
+import { FieldPanel, ScrollArea, ScrollAreaLegacy } from '../src'
+
+async function screenshotPixels(base64: string): Promise<ImageData> {
+  const image = new Image()
+  image.src = `data:image/png;base64,${base64}`
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  const context = canvas.getContext('2d')!
+  context.drawImage(image, 0, 0)
+  return context.getImageData(0, 0, canvas.width, canvas.height)
+}
+
+function pixel(image: ImageData, x: number, y: number): number[] {
+  const offset = (y * image.width + x) * 4
+  return Array.from(image.data.slice(offset, offset + 4))
+}
 
 describe('scroll-area', () => {
   // === Rendering ===
@@ -23,8 +41,7 @@ describe('scroll-area', () => {
     const outer = screen.getByTestId('scroll-area').element()
     // The outer div should be relative
     expect(outer.className).toContain('relative')
-    // The first child should be the viewport with overflow-auto
-    const viewport = outer.firstElementChild as HTMLElement
+    const viewport = outer.firstElementChild!.firstElementChild as HTMLElement
     expect(viewport.className).toContain('overflow-auto')
   })
 
@@ -72,9 +89,210 @@ describe('scroll-area', () => {
       </ScrollArea>,
     )
     const outer = screen.getByTestId('scroll-area').element()
-    // ScrollArea renders scrollbar React elements as children of the outer div
-    // There should be at least 3 children: viewport, vertical scrollbar, horizontal scrollbar, corner
-    expect(outer.children.length).toBeGreaterThanOrEqual(3)
+    await expect.poll(() => outer.querySelector('[data-murasaki-vbar]')).not.toBeNull()
+    await expect.poll(() => outer.querySelector('[data-murasaki-hbar]')).not.toBeNull()
+  })
+
+  it.each([
+    ['ScrollArea', ScrollArea],
+    ['ScrollAreaLegacy', ScrollAreaLegacy],
+    ['FieldPanel', FieldPanel],
+  ])('keeps %s text and both scrollbars inside the inset frame', async (_name, Component) => {
+    const screen = await render(
+      <Component data-testid="frame" className="h-[100px] w-[200px] bg-(--window) shadow-(--shadow-border-field)">
+        <div className="h-[300px] w-[400px]">
+          <span data-testid="row" className="block leading-[20px]">Item 01</span>
+        </div>
+      </Component>,
+    )
+    const frame = screen.getByTestId('frame').element()
+    await expect.poll(() => {
+      const bar = frame.querySelector<HTMLElement>('[data-murasaki-hbar]')
+      return bar && getComputedStyle(bar).display !== 'none'
+    }).toBe(true)
+    const viewport = frame.querySelector<HTMLElement>('[data-murasaki-scrollbar-id]')!
+    const vertical = frame.querySelector<HTMLElement>('[data-murasaki-vbar]')!
+    const horizontal = frame.querySelector<HTMLElement>('[data-murasaki-hbar]')!
+    const corner = frame.querySelector<HTMLElement>('[data-murasaki-corner]')!
+    const frameRect = frame.getBoundingClientRect()
+    const viewportRect = viewport.getBoundingClientRect()
+    const verticalRect = vertical.getBoundingClientRect()
+    const horizontalRect = horizontal.getBoundingClientRect()
+    const cornerRect = corner.getBoundingClientRect()
+    expect(viewportRect.top).toBeGreaterThanOrEqual(frameRect.top + 2)
+    expect(viewportRect.left).toBeGreaterThanOrEqual(frameRect.left + 2)
+    expect(verticalRect.top).toBeGreaterThanOrEqual(frameRect.top + 2)
+    expect(verticalRect.right).toBeLessThanOrEqual(frameRect.right - 2)
+    expect(horizontalRect.left).toBeGreaterThanOrEqual(frameRect.left + 2)
+    expect(horizontalRect.bottom).toBeLessThanOrEqual(frameRect.bottom - 2)
+    expect(cornerRect.right).toBeLessThanOrEqual(frameRect.right - 2)
+    expect(cornerRect.bottom).toBeLessThanOrEqual(frameRect.bottom - 2)
+    viewport.scrollTop = 12
+    await expect.poll(() => viewport.scrollTop).toBe(12)
+    expect(screen.getByTestId('row').element().getBoundingClientRect().top).toBeLessThan(viewportRect.top)
+    const hit = document.elementFromPoint(frameRect.left + 1, frameRect.top + 1)
+    expect(viewport.contains(hit)).toBe(false)
+  })
+
+  it('clips scrolling content before the scrollbar tracks', async () => {
+    const screen = await render(
+      <ScrollArea data-testid="scroll-area" className="h-[100px] w-[200px]">
+        <div style={{ height: 300, width: 400 }}>Overflowing content</div>
+      </ScrollArea>,
+    )
+    const outer = screen.getByTestId('scroll-area').element()
+    await expect.poll(() => outer.querySelector('[data-murasaki-corner]')).not.toBeNull()
+    const viewport = outer.firstElementChild!.firstElementChild as HTMLElement
+    const vertical = outer.querySelector<HTMLElement>('[data-murasaki-vbar]')!
+    const horizontal = outer.querySelector<HTMLElement>('[data-murasaki-hbar]')!
+
+    expect(viewport.getBoundingClientRect().right).toBe(vertical.getBoundingClientRect().left)
+    expect(viewport.getBoundingClientRect().bottom).toBe(horizontal.getBoundingClientRect().top)
+    viewport.scrollTo(100, 100)
+    await expect.poll(() => viewport.scrollLeft).toBe(100)
+    await expect.poll(() => viewport.scrollTop).toBe(100)
+    viewport.scrollTo(0, 0)
+    await page.elementLocator(outer.querySelector('[data-murasaki-btn="down"]')!).click()
+    await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0)
+    await page.elementLocator(outer.querySelector('[data-murasaki-btn="right"]')!).click()
+    await expect.poll(() => viewport.scrollLeft).toBeGreaterThan(0)
+    const previousTop = viewport.scrollTop
+    await page.elementLocator(vertical).wheel({
+      delta: { y: 30 },
+    })
+    await expect.poll(() => viewport.scrollTop).toBeGreaterThan(previousTop)
+    viewport.scrollTo(viewport.scrollWidth, viewport.scrollHeight)
+    await expect.poll(() => viewport.scrollTop).toBe(viewport.scrollHeight - viewport.clientHeight)
+    await expect.poll(() => viewport.scrollLeft).toBe(viewport.scrollWidth - viewport.clientWidth)
+  })
+
+  it.each([
+    ['vertical', 100, 300],
+    ['horizontal', 400, 50],
+  ])('only reserves space for the %s scrollbar', async (axis, width, height) => {
+    const screen = await render(
+      <ScrollArea data-testid="scroll-area" className="h-[100px] w-[200px]">
+        <div style={{ width, height }} />
+      </ScrollArea>,
+    )
+    const outer = screen.getByTestId('scroll-area').element()
+    await expect.poll(() => outer.querySelector(`[data-murasaki-${axis === 'vertical'
+      ? 'v'
+      : 'h'}bar]`)).not.toBeNull()
+    const viewport = outer.firstElementChild!.firstElementChild as HTMLElement
+    const rootRect = outer.getBoundingClientRect()
+    const viewportRect = viewport.getBoundingClientRect()
+    expect(viewportRect.width).toBe(rootRect.width - 4 - (axis === 'vertical'
+      ? 16
+      : 0))
+    expect(viewportRect.height).toBe(rootRect.height - 4 - (axis === 'horizontal'
+      ? 17
+      : 0))
+    expect(outer.querySelector(`[data-murasaki-${axis === 'vertical'
+      ? 'h'
+      : 'v'}bar]`)).toBeNull()
+  })
+
+  it.each([
+    [
+      'ScrollArea',
+      ScrollArea,
+      'windows-98',
+      'shadow-(--shadow-border-field)',
+    ],
+    [
+      'ScrollArea with a themed sunken shadow',
+      ScrollArea,
+      'slate',
+      'shadow-(--shadow-sunken)',
+    ],
+    [
+      'ScrollAreaLegacy',
+      ScrollAreaLegacy,
+      'windows-98',
+      'shadow-(--shadow-border-field)',
+    ],
+    [
+      'FieldPanel',
+      FieldPanel,
+      'windows-98',
+      '',
+    ],
+  ])('keeps the %s inset frame visible after scrolling', async (_name, Component, theme, shadow) => {
+    const screen = await render(
+      <Component
+        data-testid="scroll-area"
+        data-theme={theme}
+        className={`h-[100px] w-[200px] bg-(--window) ${shadow}`}
+      >
+        <div className="h-[300px] w-[400px] bg-red-500">
+          <span data-testid="scrolled-row" className="ml-[110px] block whitespace-nowrap leading-[20px]">Item 01</span>
+        </div>
+      </Component>,
+    )
+    const area = screen.getByTestId('scroll-area')
+    const outer = area.element()
+    await expect.poll(() => outer.querySelector('[data-murasaki-corner]')).not.toBeNull()
+    const viewport = outer.querySelector<HTMLElement>('[data-murasaki-scrollbar-id]')!
+    viewport.scrollTo(100, 8)
+    await expect.poll(() => viewport.scrollTop).toBe(8)
+    expect(screen.getByTestId('scrolled-row').element().getBoundingClientRect().top).toBeLessThan(viewport.getBoundingClientRect().top)
+
+    const children = Array.from(outer.children) as HTMLElement[]
+    children.forEach(child => child.style.visibility = 'hidden')
+    const reference = await screenshotPixels(await area.screenshot({ save: false }))
+    children.forEach(child => child.style.visibility = '')
+    const scrolled = await screenshotPixels(await area.screenshot({ save: false }))
+    const x = Math.floor(reference.width / 4)
+    const y = Math.floor(reference.height / 4)
+    for (const [px, py] of [
+      [x, 0],
+      [0, y],
+      [reference.width - 1, y],
+      [x, reference.height - 1],
+    ]) {
+      const actual = pixel(scrolled, px, py)
+      const expected = pixel(reference, px, py)
+      actual.forEach((value, index) => expect(Math.abs(value - expected[index]!)).toBeLessThanOrEqual(24))
+    }
+    for (let px = 0; px < reference.width; px++) {
+      const actual = pixel(scrolled, px, 0)
+      const expected = pixel(reference, px, 0)
+      actual.forEach((value, index) => expect(Math.abs(value - expected[index]!)).toBeLessThanOrEqual(24))
+    }
+  })
+
+  it('allows a borderless area to use the full space', async () => {
+    const screen = await render(
+      <ScrollArea data-testid="scroll-area" className="h-[100px] w-[200px] p-0">
+        <div>Content</div>
+      </ScrollArea>,
+    )
+    const outer = screen.getByTestId('scroll-area').element()
+    const viewport = outer.firstElementChild!.firstElementChild as HTMLElement
+    expect(getComputedStyle(outer).boxShadow).toBe('none')
+    expect(viewport.getBoundingClientRect().width).toBe(outer.getBoundingClientRect().width)
+    expect(viewport.getBoundingClientRect().height).toBe(outer.getBoundingClientRect().height)
+  })
+
+  it('respects custom padding for a thicker inset shadow', async () => {
+    const screen = await render(
+      <ScrollArea
+        data-testid="scroll-area"
+        className="h-[100px] w-[200px] p-[4px]"
+        style={{ boxShadow: 'inset 0 0 0 4px black' }}
+      >
+        <div className="h-[300px] w-[400px]">Item 01</div>
+      </ScrollArea>,
+    )
+    const outer = screen.getByTestId('scroll-area').element()
+    await expect.poll(() => outer.querySelector('[data-murasaki-corner]')).not.toBeNull()
+    const rootRect = outer.getBoundingClientRect()
+    const viewportRect = outer.querySelector<HTMLElement>('[data-murasaki-scrollbar-id]')!.getBoundingClientRect()
+    const barRect = outer.querySelector<HTMLElement>('[data-murasaki-vbar]')!.getBoundingClientRect()
+    expect(viewportRect.top).toBe(rootRect.top + 4)
+    expect(viewportRect.left).toBe(rootRect.left + 4)
+    expect(barRect.right).toBe(rootRect.right - 4)
   })
 })
 
@@ -96,7 +314,7 @@ describe('scroll-area-legacy', () => {
     )
     const outer = screen.getByTestId('scroll-area-legacy').element()
     expect(outer.className).toContain('relative')
-    const viewport = outer.firstElementChild as HTMLElement
+    const viewport = outer.firstElementChild!.firstElementChild as HTMLElement
     expect(viewport.className).toContain('overflow-auto')
   })
 

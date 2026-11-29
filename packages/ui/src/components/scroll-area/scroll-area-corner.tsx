@@ -22,7 +22,7 @@ export function ScrollAreaCorner({
   return (
     <div
       data-murasaki-corner=""
-      className={cnPure('absolute bottom-0 right-0 z-101 bg-(--button-face)', className)}
+      className={cnPure('absolute bottom-0 right-0 [z-index:calc(var(--react98-layer-scrollbar-z-index)+1)] bg-(--button-face)', className)}
       style={{ width: BAR_SIZE, height: BTN_HEIGHT, ...style }}
       {...props}
     />

@@ -6,6 +6,8 @@ import { ScrollAreaBasicDemo } from './scroll-area/scroll-area-basic'
 
 `ScrollAreaLegacy` is an older imperative-DOM variant that creates scrollbar elements directly. Prefer `ScrollArea` for new code.
 
+The root reserves 2px of padding for the built-in inset shadows, keeping both the scrolling viewport and scrollbars inside the frame. For a thicker custom shadow, set matching padding on the root. Use `p-0` when a borderless area should use the entire available space. Add padding to the content itself when its text needs additional breathing room.
+
 ## Props
 
 | Export | Key props | Description |

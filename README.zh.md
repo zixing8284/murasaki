@@ -18,7 +18,7 @@ life is hard. 做这个项目本身让我很开心。
 - `packages/ui` — `@murasaki-io/react98` 组件库
 - `packages/playground` — 演示
 - `packages/docs` — 组件文档
-- `packages/next-fixture` — Next.js 集成测试
+- `packages/community-service` — 留言板和聊天机器人 API
 
 ## 本地跑起来
 
@@ -32,7 +32,7 @@ pnpm play             # 3. 启动 playground
 
 ## 代码参考
 
-源代码托管在 [GitHub](https://github.com/zixing8284/murasaki)。项目采用 pnpm workspace，包含四个包：UI 组件库、Playground 演示、Nextra 文档站，以及一个 Next.js 集成测试。
+源代码托管在 [GitHub](https://github.com/zixing8284/murasaki)。项目采用 pnpm workspace，包含四个包：UI 组件库、Playground 演示、Nextra 文档站，以及社区服务 API。
 
 ## 致谢
 

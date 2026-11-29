@@ -9,7 +9,6 @@
   "updateInternalDependencies": "patch",
   "ignore": [
     "@murasaki-io/react98-playground",
-    "@murasaki-io/react98-docs",
-    "@murasaki-io/react98-next-fixture"
+    "@murasaki-io/react98-docs"
   ]
 }

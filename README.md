@@ -14,7 +14,6 @@ Life is hard. Building this project genuinely makes me happy.
 - `packages/ui` — `@murasaki-io/react98` component library
 - `packages/playground` — demo
 - `packages/docs` — component docs
-- `packages/next-fixture` — Next.js integration test
 - `packages/community-service` — guestbook and chatbot API
 
 ## Getting Started

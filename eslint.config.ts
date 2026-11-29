@@ -17,7 +17,7 @@ export default antfu({
   ],
 }, {
   // Next.js App Router files legitimately co-export `metadata`, `viewport`, etc.
-  files: ['packages/{next-fixture,docs}/app/**/*.{ts,tsx}'],
+  files: ['packages/docs/app/**/*.{ts,tsx}'],
   rules: {
     'react-refresh/only-export-components': 'off',
   },

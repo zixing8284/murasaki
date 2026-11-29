@@ -13,7 +13,7 @@
 
 ## Implemented scope
 
-- Create a new `packages/docs` package; keep `packages/next-fixture` as a compatibility fixture.
+- Create a new `packages/docs` package; the originally retained compatibility fixture has since been removed.
 - Use Nextra Docs Theme with light customization, not a fully custom Windows 98 docs theme.
 - Build the docs site for the `/programs/docs` base path and copy its static export into `packages/playground/public/programs/docs` for iframe embedding.
 - Use webpack for the first docs production build path while Nextra and Next 16 Turbopack compatibility remains uneven.

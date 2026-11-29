@@ -25,14 +25,3 @@ export default function Page() {
 ```
 
 For non-default themes, set the same theme on the server-rendered `<html>` element with `data-theme` and pass that value as `defaultTheme`. Browser storage is optional client persistence; it should not be the source of truth for the first server render.
-
-## Fixture
-
-This repo includes a minimal Next App Router fixture in `packages/next-fixture`.
-
-```bash
-pnpm ui:build
-pnpm --filter @murasaki-io/react98-next-fixture build
-```
-
-The fixture imports `@murasaki-io/react98/globals.css`, renders representative components through the package root, and catches package export, client boundary, stylesheet, and hydration build issues.

@@ -35,7 +35,7 @@ function Guestbook(): ReactElement {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
-  const latestEntryRef = useRef<HTMLDivElement>(null)
+  const scrollEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -59,7 +59,7 @@ function Guestbook(): ReactElement {
 
   useEffect(() => {
     if (data?.entries.length)
-      latestEntryRef.current?.scrollIntoView({ block: 'end' })
+      scrollEndRef.current?.scrollIntoView({ block: 'end' })
   }, [data])
 
   async function submit(event: FormEvent): Promise<void> {
@@ -113,13 +113,10 @@ function Guestbook(): ReactElement {
         <div className="min-w-0 max-w-full p-2 text-(--window-text)">
           {!data && !error && <p>Loading messages...</p>}
           {data?.entries.length === 0 && <p>No messages on this page.</p>}
-          {data?.entries.map((entry, index) => (
+          {data?.entries.map(entry => (
             <div
               key={entry.id}
-              ref={index === data.entries.length - 1
-                ? latestEntryRef
-                : undefined}
-              className="mb-3 min-w-0 max-w-full whitespace-pre-wrap [overflow-wrap:anywhere]"
+              className="mb-3 min-w-0 max-w-full whitespace-pre-wrap wrap-anywhere"
             >
               <div className="mb-1 flex min-w-0 items-center gap-1 text-(--gray-text)">
                 <img src={assetPath(ICON.usersGreen.sm)} alt="" className="size-4 shrink-0 pixelated" draggable={false} />
@@ -133,6 +130,7 @@ function Guestbook(): ReactElement {
             </div>
           ))}
         </div>
+        <div ref={scrollEndRef} className="h-px" aria-hidden="true" />
       </ScrollArea>
       <div className="flex shrink-0 items-center justify-between gap-2">
         <div className="flex items-center gap-1">
@@ -256,12 +254,12 @@ function Chatbot(): ReactElement {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [retryMessages, setRetryMessages] = useState<ChatMessage[] | null>(null)
-  const latestMessageRef = useRef<HTMLDivElement>(null)
+  const scrollEndRef = useRef<HTMLDivElement>(null)
   const requestRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    latestMessageRef.current?.scrollIntoView({ block: 'end' })
-  }, [messages])
+    scrollEndRef.current?.scrollIntoView({ block: 'end' })
+  }, [messages, pending])
 
   useEffect(() => () => requestRef.current?.abort(), [])
 
@@ -355,38 +353,64 @@ function Chatbot(): ReactElement {
     <div className="flex h-full min-h-0 flex-col gap-2">
       <ScrollArea className="min-h-0 min-w-0 flex-1 bg-(--window) shadow-(--shadow-sunken)" aria-label="Chat messages">
         <div className="min-w-0 max-w-full p-2 text-(--window-text)">
-          {messages.length === 0 && <p>Say hello to the chatbot!</p>}
-          {messages.map((message, index) => (
+          {messages.length === 0 && (
+            <div className="mb-3 border border-(--button-shadow) bg-(--button-face) p-2 shadow-(--shadow-raised)">
+              <div className="mb-2 flex items-center gap-2">
+                <img src={assetPath(ICON.murasaki.lg)} alt="" className="size-8 shrink-0 pixelated" draggable={false} />
+                <div className="min-w-0">
+                  <strong className="block">Welcome to Community Chat</strong>
+                  <span className="text-(--gray-text)">A friendly place to start a conversation.</span>
+                </div>
+              </div>
+              <p>Send a message below and the chatbot will reply here.</p>
+            </div>
+          )}
+          {messages.map(message => (
             <div
               key={message.id}
-              ref={index === messages.length - 1 && !pending
-                ? latestMessageRef
-                : undefined}
-              className="mb-3 min-w-0 max-w-full whitespace-pre-wrap [overflow-wrap:anywhere]"
+              className="mb-3 min-w-0 max-w-full whitespace-pre-wrap wrap-anywhere"
             >
-              <div className="flex min-w-0 items-center justify-between gap-2">
-                <strong>
+              <div className="mb-1 flex min-w-0 items-center gap-1 text-(--gray-text)">
+                <img
+                  src={assetPath(message.role === 'user'
+                    ? ICON.usersGreen.sm
+                    : ICON.murasaki.sm)}
+                  alt=""
+                  className="size-4 shrink-0 pixelated"
+                  draggable={false}
+                />
+                <strong className="text-(--window-text)">
                   {message.role === 'user'
                     ? 'You'
                     : 'Bot'}
                 </strong>
-                <Button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => {
-                    setMessages(items => items.filter(item => item.id !== message.id))
-                    setRetryMessages(null)
-                    setError('')
-                  }}
-                >
-                  Delete
-                </Button>
+                <span className="ml-auto">
+                  <Button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => {
+                      setMessages(items => items.filter(item => item.id !== message.id))
+                      setRetryMessages(null)
+                      setError('')
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </span>
               </div>
-              {message.content}
+              <div className="min-w-0 border border-(--button-shadow) bg-(--button-face) p-2 shadow-(--shadow-sunken)">
+                {message.content}
+              </div>
             </div>
           ))}
-          {pending && <p ref={latestMessageRef}>Bot is typing...</p>}
+          {pending && (
+            <p className="mb-2 flex items-center gap-1 text-(--gray-text)">
+              <img src={assetPath(ICON.murasaki.sm)} alt="" className="size-4 shrink-0 pixelated" draggable={false} />
+              Bot is typing...
+            </p>
+          )}
         </div>
+        <div ref={scrollEndRef} className="h-px" aria-hidden="true" />
       </ScrollArea>
       {error && (
         <div role="alert" className="flex items-center gap-2">

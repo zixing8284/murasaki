@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2
+
+### Patch Changes
+
+- 866f760: Keep scrollable content and custom scrollbars inside inset frames, and clip content before the scrollbar tracks.
+
 ## 0.10.1
 
 ### Patch Changes

@@ -5,7 +5,9 @@ and DeepSeek chat. Visitors submit a display name, private email address, and
 message; there is no account or GitHub login. The service keeps existing
 guestbook entries and reads their display names from the legacy `users` table.
 Email addresses are stored in the database but are never returned by the
-public guestbook API.
+public guestbook API. The guestbook API accepts a one-based `page` query
+parameter and returns up to 50 entries plus `totalPages`. Page 1 contains the
+newest entries; entries within each page are ordered oldest to newest.
 
 ## Local development
 

@@ -1,5 +1,5 @@
 import type { FormEvent, ReactElement } from 'react'
-import { Button, ScrollArea, Tab, TabList, TabPanel, Tabs, TextBox } from '@murasaki-io/react98'
+import { Button, ScrollArea, Tab, TabList, TabPanel, Tabs, TextBox, useTabsContext } from '@murasaki-io/react98'
 import { useEffect, useRef, useState } from 'react'
 import { assetPath } from '../../../lib/asset-path'
 import { ICON } from '../../../lib/icons'
@@ -19,6 +19,40 @@ interface GuestbookPage {
   totalPages: number
 }
 
+function paginationPages(page: number, totalPages: number): (number | 'ellipsis-start' | 'ellipsis-end')[] {
+  if (totalPages <= 7)
+    return Array.from({ length: totalPages }, (_, index) => index + 1)
+  if (page <= 3) {
+    return [
+      1,
+      2,
+      3,
+      'ellipsis-end',
+      totalPages - 1,
+      totalPages,
+    ]
+  }
+  if (page >= totalPages - 2) {
+    return [
+      1,
+      2,
+      'ellipsis-start',
+      totalPages - 2,
+      totalPages - 1,
+      totalPages,
+    ]
+  }
+  return [
+    1,
+    'ellipsis-start',
+    page - 1,
+    page,
+    page + 1,
+    'ellipsis-end',
+    totalPages,
+  ]
+}
+
 async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
     throw new Error(`Request failed (${response.status})`)
@@ -28,7 +62,7 @@ async function readJson<T>(response: Response): Promise<T> {
 
 function Guestbook(): ReactElement {
   const [page, setPage] = useState(1)
-  const [data, setData] = useState<GuestbookPage | null>(null)
+  const [data, setData] = useState<(GuestbookPage & { page: number }) | null>(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [comment, setComment] = useState('')
@@ -42,8 +76,10 @@ function Guestbook(): ReactElement {
     async function load(): Promise<void> {
       try {
         const guestbook = await fetch(`${API}/guestbook?page=${page}`, { signal: controller.signal }).then(readJson<GuestbookPage>)
-        setData(guestbook)
-        setError('')
+        if (!controller.signal.aborted) {
+          setData({ ...guestbook, page })
+          setError('')
+        }
       }
       catch (err) {
         if (!controller.signal.aborted) {
@@ -57,10 +93,20 @@ function Guestbook(): ReactElement {
     return () => controller.abort()
   }, [page, version])
 
+  const currentData = data?.page === page
+    ? data
+    : null
+  const totalPages = Math.max(data?.totalPages ?? 1, 1)
+
+  function navigate(nextPage: number): void {
+    setError('')
+    setPage(nextPage)
+  }
+
   useEffect(() => {
-    if (data?.entries.length)
+    if (currentData?.entries.length)
       scrollEndRef.current?.scrollIntoView({ block: 'end' })
-  }, [data])
+  }, [currentData])
 
   async function submit(event: FormEvent): Promise<void> {
     event.preventDefault()
@@ -111,9 +157,9 @@ function Guestbook(): ReactElement {
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-2">
       <ScrollArea className="min-h-0 min-w-0 flex-1 bg-(--window) shadow-(--shadow-sunken)" aria-label="Guestbook messages">
         <div className="min-w-0 max-w-full p-2 text-(--window-text)">
-          {!data && !error && <p>Loading messages...</p>}
-          {data?.entries.length === 0 && <p>No messages on this page.</p>}
-          {data?.entries.map(entry => (
+          {!currentData && !error && <p>Loading messages...</p>}
+          {currentData?.entries.length === 0 && <p>No messages on this page.</p>}
+          {currentData?.entries.map(entry => (
             <div
               key={entry.id}
               className="mb-3 min-w-0 max-w-full whitespace-pre-wrap wrap-anywhere"
@@ -132,18 +178,28 @@ function Guestbook(): ReactElement {
         </div>
         <div ref={scrollEndRef} className="h-px" aria-hidden="true" />
       </ScrollArea>
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <Button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Newer</Button>
-          <span>
-            {page}
-            {' / '}
-            {Math.max(data?.totalPages ?? 1, 1)}
-          </span>
-          <Button type="button" disabled={!data || page >= data.totalPages} onClick={() => setPage(value => value + 1)}>Older</Button>
-        </div>
-        <span className="text-(--gray-text)">Guestbook</span>
-      </div>
+      <nav aria-label="Guestbook pages" className="flex shrink-0 items-center gap-1 overflow-x-auto">
+        <Button type="button" disabled={page <= 1} onClick={() => navigate(page - 1)}>Newer</Button>
+        {paginationPages(page, totalPages).map(item => typeof item === 'string'
+          ? <span key={item} aria-hidden="true">...</span>
+          : (
+              <Button
+                key={item}
+                type="button"
+                className="min-w-6 px-1"
+                active={page === item}
+                aria-label={`Page ${item}`}
+                aria-current={page === item
+                  ? 'page'
+                  : undefined}
+                disabled={page === item}
+                onClick={() => navigate(item)}
+              >
+                {item}
+              </Button>
+            ))}
+        <Button type="button" disabled={!data || page >= totalPages} onClick={() => navigate(page + 1)}>Older</Button>
+      </nav>
       <form className="flex shrink-0 flex-col gap-1" onSubmit={event => void submit(event)}>
         <div className="grid min-w-0 grid-cols-2 gap-1">
           <TextBox
@@ -249,6 +305,7 @@ interface ChatMessage {
 }
 
 function Chatbot(): ReactElement {
+  const { selectedValue } = useTabsContext()
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [pending, setPending] = useState(false)
@@ -256,6 +313,12 @@ function Chatbot(): ReactElement {
   const [retryMessages, setRetryMessages] = useState<ChatMessage[] | null>(null)
   const scrollEndRef = useRef<HTMLDivElement>(null)
   const requestRef = useRef<AbortController | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (selectedValue === 'chatbot')
+      inputRef.current?.focus({ preventScroll: true })
+  }, [selectedValue])
 
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ block: 'end' })
@@ -264,6 +327,7 @@ function Chatbot(): ReactElement {
   useEffect(() => () => requestRef.current?.abort(), [])
 
   async function send(history: ChatMessage[]): Promise<void> {
+    inputRef.current?.focus({ preventScroll: true })
     const controller = new AbortController()
     requestRef.current = controller
     setPending(true)
@@ -422,13 +486,23 @@ function Chatbot(): ReactElement {
         </div>
       )}
       <form className="flex items-center gap-2" onSubmit={submit}>
-        <TextBox aria-label="Chat message" placeholder="Say something..." maxLength={140} value={input} onValueChange={setInput} disabled={pending} className="min-w-0 flex-1" />
+        <TextBox ref={inputRef} aria-label="Chat message" placeholder="Say something..." maxLength={140} value={input} onValueChange={setInput} readOnly={pending} className="min-w-0 flex-1" />
         <span>
           {input.length}
           /140
         </span>
         {pending
-          ? <Button type="button" onClick={() => requestRef.current?.abort()}>Stop</Button>
+          ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  inputRef.current?.focus({ preventScroll: true })
+                  requestRef.current?.abort()
+                }}
+              >
+                Stop
+              </Button>
+            )
           : <Button type="submit" disabled={!input.trim()}>Send</Button>}
       </form>
     </div>

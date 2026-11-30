@@ -11,6 +11,7 @@ import {
   WindowMenuBar,
   WindowMenuBarItem,
   WindowMinimizeButton,
+  WindowResizeGrip,
   WindowStatusBar,
   WindowStatusBarField,
   WindowTitle,
@@ -304,6 +305,21 @@ describe('window-menu-bar', () => {
 })
 
 describe('window integration', () => {
+  it('keeps the resize grip above positioned scrollbar layers', async () => {
+    const screen = await render(
+      <Window>
+        <WindowFrame className="h-[200px] w-[200px]" data-testid="grip-frame">
+          <div className="absolute inset-0 z-5 bg-(--window)" />
+          <WindowResizeGrip />
+        </WindowFrame>
+      </Window>,
+    )
+    const frame = screen.getByTestId('grip-frame').element()
+    const grip = frame.querySelector<HTMLElement>('[data-resize-handle]')!
+    const rect = grip.getBoundingClientRect()
+    expect(document.elementFromPoint(rect.left + 8, rect.top + 8)).toBe(grip)
+  })
+
   it('renders a complete window assembly', async () => {
     const screen = await render(<SimpleWindow />)
     await expect.element(screen.getByText('Test Window')).toBeInTheDocument()

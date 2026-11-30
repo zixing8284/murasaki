@@ -24,6 +24,15 @@
   @apply text-wrap wrap-break-word break-all whitespace-pre-line;
 }
 
+/* Reserve the grip's corner without covering window contents or status text. */
+[data-window-frame]:has(> [data-resize-handle]):not(:has([data-window-status-bar])) > [data-window-grip-space] {
+  display: block;
+}
+
+[data-window-frame]:has(> [data-resize-handle]) [data-window-status-bar] > :last-child {
+  padding-right: 1rem;
+}
+
 /*
  * Windows 98 hover cursors.
  *

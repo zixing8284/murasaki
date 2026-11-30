@@ -38,7 +38,7 @@ export function WindowStatusBar({
   ...props
 }: WindowStatusBarProps): React.ReactElement {
   return (
-    <div className={cn(statusBarVariants(), className)} {...props}>
+    <div className={cn(statusBarVariants(), className)} {...props} data-window-status-bar="">
       {children}
     </div>
   )

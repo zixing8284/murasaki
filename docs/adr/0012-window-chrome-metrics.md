@@ -21,6 +21,7 @@ Window chrome metrics live in the library components, measured against win99.dev
 
 - `WindowStatusBar` bakes in the canonical layout: `shrink-0`, a `1px` inter-panel gap, and a top gap (`pt-1`), flush to the left and right window edges.
 - Because the bar is flush to the frame and the `WindowResizeGrip` is absolutely positioned at the frame's bottom-right (`right-0.5 bottom-0.5`), the grip lands in the bottom-right corner of the status bar in every window automatically. Consumers must not add horizontal padding or re-pad the bar; doing so pushes the last panel away from the grip.
+- The playground shell reserves space inside the last status field for the grip. When a resizable window has no status bar, the shell reserves a 14px bottom strip instead; the strip disappears when the grip is absent, including when maximized. Auto-fit includes this strip in the window chrome, not the reported content size.
 - Status bar panels (`WindowStatusBarField`) use the etched sunken edge `--shadow-status-field` (soft gray top-left + white bottom-right, Win98 `BDR_SUNKENOUTER`), not the harsher black-cornered `--shadow-sunken-outer` of a sunken button.
 
 ### Menu item gutter

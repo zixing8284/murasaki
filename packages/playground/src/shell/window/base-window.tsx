@@ -193,6 +193,7 @@ export function BaseWindow({
             </WindowButtons>
           </WindowTitleBar>
           <WindowContent ref={contentRef} className={contentClassName}>{children}</WindowContent>
+          <div aria-hidden="true" data-window-grip-space="" className="hidden h-3.5 shrink-0" />
           {!mobileFullscreen && !disableResize && <WindowResizeGrip ref={resizeRef} />}
         </WindowFrame>
       </WindowPortal>

@@ -63,7 +63,7 @@ The root context provider. Renders no element of its own.
 | `WindowContent` | div props | Scroll/content body. |
 | `WindowOverlay` | `positioning`, div props | Semi-transparent backdrop (`aria-hidden`). Inherits positioning from context. |
 | `WindowPortal` | `container` | Portal that respects the scoped `LayerProvider` target. Falls back to `document.body`. |
-| `WindowResizeGrip` | div props | Bottom-right resize handle rendered with Marlett font glyphs. Hidden when maximized. |
+| `WindowResizeGrip` | div props | Bottom-right resize handle rendered with Marlett font glyphs, above scrollbars. Hidden when maximized. Reserve space for it so it does not cover window content. |
 | `WindowStatusBar`, `WindowStatusBarField` | div props | Bottom status area. |
 | `useWindowContext` | - | Read `state` / `actions` / `meta` inside custom chrome. |
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.3
+
+### Patch Changes
+
+- f2bb4c1: Keep window resize grips above scrollbars and expose status bars for window layout.
+
 ## 0.10.2
 
 ### Patch Changes

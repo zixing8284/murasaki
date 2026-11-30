@@ -14,6 +14,7 @@ import { useMonitorFrame } from '../../../hooks/use-monitor-frame'
 import { areWallpaperSettingsEqual, useWallpaper } from '../../../hooks/use-wallpaper'
 import { listWallpaperImages } from '../../../lib/wallpaper-storage'
 import { AppearanceTab } from './appearance-tab'
+import { ColorWindowHost } from './color-window-host'
 import { formReducer } from './form-state'
 import { ThemeTab } from './theme-tab'
 import { WallpaperTab } from './wallpaper-tab'
@@ -146,60 +147,62 @@ export function DisplayProperties({ windowId }: ProcessComponentProps): React.Re
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <Tabs defaultValue="theme" className="min-h-0 w-full flex-1" keepMounted>
-        <TabList>
-          <Tab value="theme">Theme</Tab>
-          <Tab value="wallpaper">Wallpaper</Tab>
-          <Tab value="appearance">Appearance</Tab>
-        </TabList>
+    <ColorWindowHost windowId={windowId}>
+      <div className="flex h-full min-h-0 flex-col gap-3">
+        <Tabs defaultValue="theme" className="min-h-0 w-full flex-1" keepMounted>
+          <TabList>
+            <Tab value="theme">Theme</Tab>
+            <Tab value="wallpaper">Wallpaper</Tab>
+            <Tab value="appearance">Appearance</Tab>
+          </TabList>
 
-        <ThemeTab
-          selectedTheme={form.selectedTheme}
-          onSelectedThemeChange={value => dispatch({ type: 'SET_SELECTED_THEME', value })}
-          currentGradientEnabled={currentGradientEnabled}
-        />
+          <ThemeTab
+            selectedTheme={form.selectedTheme}
+            onSelectedThemeChange={value => dispatch({ type: 'SET_SELECTED_THEME', value })}
+            currentGradientEnabled={currentGradientEnabled}
+          />
 
-        <WallpaperTab
-          selectedWallpaper={form.selectedWallpaper}
-          onSelectedWallpaperChange={handleSelectedWallpaperChange}
-          selectedDesktopBgColor={form.selectedDesktopBgColor}
-          onDesktopBgColorChange={handleDesktopBgColorChange}
-          onDesktopBgColorInput={handleDesktopBgColorInput}
-          selectedIconLabelBgColor={form.selectedIconLabelBgColor}
-          onIconLabelBgColorChange={handleIconLabelBgColorChange}
-          onIconLabelBgColorInput={handleIconLabelBgColorInput}
-          customWallpapers={form.customWallpapers}
-          onCustomWallpaperAdd={entry => dispatch({ type: 'ADD_CUSTOM_WALLPAPER', value: entry })}
-        />
+          <WallpaperTab
+            selectedWallpaper={form.selectedWallpaper}
+            onSelectedWallpaperChange={handleSelectedWallpaperChange}
+            selectedDesktopBgColor={form.selectedDesktopBgColor}
+            onDesktopBgColorChange={handleDesktopBgColorChange}
+            onDesktopBgColorInput={handleDesktopBgColorInput}
+            selectedIconLabelBgColor={form.selectedIconLabelBgColor}
+            onIconLabelBgColorChange={handleIconLabelBgColorChange}
+            onIconLabelBgColorInput={handleIconLabelBgColorInput}
+            customWallpapers={form.customWallpapers}
+            onCustomWallpaperAdd={entry => dispatch({ type: 'ADD_CUSTOM_WALLPAPER', value: entry })}
+          />
 
-        <AppearanceTab
-          canUseMonitorFrame={!isMobile}
-          canToggleFillScreen={!isMobile}
-          currentMonitorFrame={currentMonitorFrame}
-          onMonitorFrameChange={setMonitorFrame}
-          currentFillScreen={currentFillScreen}
-          onFillScreenChange={setFillScreen}
-          currentCrtEnabled={currentCrtEnabled}
-          onCrtEnabledChange={setCrtEnabled}
-          currentCrtTuning={currentCrtTuning}
-          onCrtTuningChange={setCrtTuning}
-          currentGradientEnabled={currentGradientEnabled}
-          onGradientEnabledChange={setGradientEnabled}
-        />
-      </Tabs>
+          <AppearanceTab
+            canUseMonitorFrame={!isMobile}
+            canToggleFillScreen={!isMobile}
+            currentMonitorFrame={currentMonitorFrame}
+            onMonitorFrameChange={setMonitorFrame}
+            currentFillScreen={currentFillScreen}
+            onFillScreenChange={setFillScreen}
+            currentCrtEnabled={currentCrtEnabled}
+            onCrtEnabledChange={setCrtEnabled}
+            currentCrtTuning={currentCrtTuning}
+            onCrtTuningChange={setCrtTuning}
+            currentGradientEnabled={currentGradientEnabled}
+            onGradientEnabledChange={setGradientEnabled}
+          />
+        </Tabs>
 
-      <div className="flex justify-end gap-(--grouped-button-spacing)">
-        <Button onClick={handleOk} className="min-w-18.75">Apply and close</Button>
-        <Button onClick={handleCancel} className="min-w-18.75">Cancel</Button>
-        <Button
-          onClick={applySettings}
-          className="min-w-18.75"
-          disabled={!hasPendingChanges}
-        >
-          Apply
-        </Button>
+        <div className="flex justify-end gap-(--grouped-button-spacing)">
+          <Button onClick={handleOk} className="min-w-18.75">Apply and close</Button>
+          <Button onClick={handleCancel} className="min-w-18.75">Cancel</Button>
+          <Button
+            onClick={applySettings}
+            className="min-w-18.75"
+            disabled={!hasPendingChanges}
+          >
+            Apply
+          </Button>
+        </div>
       </div>
-    </div>
+    </ColorWindowHost>
   )
 }

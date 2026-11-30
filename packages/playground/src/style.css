@@ -1,3 +1,5 @@
+@layer ui-sdk;
+
 /* Tailwind v4 does not scan node_modules by default. Include the built package
    so utilities used by @murasaki-io/react98 components are emitted here. */
 @source "../node_modules/@murasaki-io/react98/dist";

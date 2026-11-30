@@ -1,7 +1,8 @@
 import type { WallpaperImageEntry } from '../../../lib/wallpaper-storage'
 import type { WallpaperMode, WallpaperSettings } from '../../../lib/wallpapers'
+import type { ColorPickerCustomColor } from './color-picker-dialog'
 import { Button, FieldPanel, GroupBox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@murasaki-io/react98'
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useCustomWallpaperUrl } from '../../../hooks/use-custom-wallpaper-url'
 import { assetPath } from '../../../lib/asset-path'
 import {
@@ -14,10 +15,15 @@ import {
   WALLPAPER_MODE_LABELS,
   WALLPAPERS,
 } from '../../../lib/wallpapers'
+import { ColorPickerDialog } from './color-picker-dialog'
 import { ScrollableTabPanel } from './scrollable-tab-panel'
 import { WallpaperMonitor } from './wallpaper-monitor'
 
 const WALLPAPER_LIST_ICON = '/icons/paint-file-16.png'
+const DEFAULT_CUSTOM_COLORS: ColorPickerCustomColor[] = Array.from(
+  { length: 16 },
+  (_, index) => ({ id: `custom-${index}`, color: '#ffffff' }),
+)
 
 function formatCustomWallpaperLabel(name: string): string {
   const base = name
@@ -59,8 +65,7 @@ export function WallpaperTab({
   onCustomWallpaperAdd,
 }: WallpaperTabProps): React.ReactElement {
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const desktopColorInputRef = useRef<HTMLInputElement>(null)
-  const iconLabelColorInputRef = useRef<HTMLInputElement>(null)
+  const [customColors, setCustomColors] = useState<ColorPickerCustomColor[]>(DEFAULT_CUSTOM_COLORS)
 
   // Throttle onInput to 100ms to avoid excessive updates while dragging the color picker.
   const desktopBgTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -95,12 +100,24 @@ export function WallpaperTab({
     fileInputRef.current?.click()
   }
 
-  function handleDesktopColorPickerOpen(): void {
-    desktopColorInputRef.current?.click()
+  function handleDesktopBgColorCommit(value: string): void {
+    clearTimeout(desktopBgTimerRef.current)
+    onDesktopBgColorChange(value)
   }
 
-  function handleIconLabelColorPickerOpen(): void {
-    iconLabelColorInputRef.current?.click()
+  function handleDesktopBgColorCancel(value: string): void {
+    clearTimeout(desktopBgTimerRef.current)
+    onDesktopBgColorInput(value)
+  }
+
+  function handleIconLabelBgColorCommit(value: string): void {
+    clearTimeout(iconLabelBgTimerRef.current)
+    onIconLabelBgColorChange(value)
+  }
+
+  function handleIconLabelBgColorCancel(value: string): void {
+    clearTimeout(iconLabelBgTimerRef.current)
+    onIconLabelBgColorInput(value)
   }
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -130,24 +147,6 @@ export function WallpaperTab({
         className="hidden"
         aria-label="Upload wallpaper image"
         onChange={e => void handleFileChange(e)}
-      />
-      <input
-        ref={desktopColorInputRef}
-        type="color"
-        className="sr-only"
-        aria-label="Desktop background color"
-        value={selectedDesktopBgColor}
-        onInput={event => throttledDesktopBgInput(event.currentTarget.value)}
-        onChange={event => onDesktopBgColorChange(event.currentTarget.value)}
-      />
-      <input
-        ref={iconLabelColorInputRef}
-        type="color"
-        className="sr-only"
-        aria-label="Icon label background color"
-        value={selectedIconLabelBgColor}
-        onInput={event => throttledIconLabelBgInput(event.currentTarget.value)}
-        onChange={event => onIconLabelBgColorChange(event.currentTarget.value)}
       />
 
       <div className="flex justify-center py-1">
@@ -264,25 +263,27 @@ export function WallpaperTab({
 
             <div className="flex flex-col gap-0.5">
               <span className="text-(--button-text)">Desktop color:</span>
-              <button
-                type="button"
-                className="h-5 w-full cursor-pointer shadow-[inset_1px_1px_0_var(--button-shadow),inset_-1px_-1px_0_var(--button-hilight)]"
-                style={{ backgroundColor: selectedDesktopBgColor }}
-                onClick={handleDesktopColorPickerOpen}
-                aria-label="Pick desktop background color"
-                title="Desktop background color"
+              <ColorPickerDialog
+                label="Desktop background"
+                value={selectedDesktopBgColor}
+                customColors={customColors}
+                onCustomColorsChange={setCustomColors}
+                onValueChange={handleDesktopBgColorCommit}
+                onValueInput={throttledDesktopBgInput}
+                onValueCancel={handleDesktopBgColorCancel}
               />
             </div>
 
             <div className="flex flex-col gap-0.5">
               <span className="text-(--button-text)">Icon label color:</span>
-              <button
-                type="button"
-                className="h-5 w-full cursor-pointer shadow-[inset_1px_1px_0_var(--button-shadow),inset_-1px_-1px_0_var(--button-hilight)]"
-                style={{ backgroundColor: selectedIconLabelBgColor }}
-                onClick={handleIconLabelColorPickerOpen}
-                aria-label="Pick icon label background color"
-                title="Icon label background color"
+              <ColorPickerDialog
+                label="Icon label background"
+                value={selectedIconLabelBgColor}
+                customColors={customColors}
+                onCustomColorsChange={setCustomColors}
+                onValueChange={handleIconLabelBgColorCommit}
+                onValueInput={throttledIconLabelBgInput}
+                onValueCancel={handleIconLabelBgColorCancel}
               />
             </div>
           </div>

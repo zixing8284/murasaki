@@ -1,4 +1,4 @@
-import type { CreateFileOptions, VfsNode } from './types'
+import type { CreateFileOptions, FileClipboard, VfsNode } from './types'
 import { assetPath } from '../../lib/asset-path'
 import { openPlaygroundDatabase } from '../../lib/persistence/database'
 import { PLAYGROUND_INDEXED_DB } from '../../lib/persistence/schema'
@@ -203,22 +203,6 @@ async function collectSubtree(rootPath: string): Promise<VfsNode[]> {
   return all.filter(node => isAncestorOrSelf(rootPath, node.path))
 }
 
-/** Delete a node and its entire subtree (including blobs). */
-export async function deleteNode(path: string): Promise<void> {
-  // Read the subtree first, then issue only synchronous writes so the
-  // readwrite transaction stays active (awaiting mid-transaction lets it
-  // auto-commit before the writes run).
-  const subtree = await collectSubtree(path)
-  await runTransaction([NODES, BLOBS], 'readwrite', (tx) => {
-    const nodeStore = tx.objectStore(NODES)
-    const blobStore = tx.objectStore(BLOBS)
-    for (const node of subtree) {
-      nodeStore.delete(node.path)
-      blobStore.delete(node.path)
-    }
-  })
-}
-
 /** Rename a node, rewriting the paths of every descendant. */
 export async function renameNode(path: string, rawName: string): Promise<VfsNode | undefined> {
   const trimmed = rawName.trim()
@@ -282,6 +266,11 @@ export async function moveNode(path: string, newParentPath: string, options?: {
   const node = await getNode(path)
   if (!node)
     return undefined
+  const parent = await getNode(newParentPath)
+  if (!parent || parent.type !== 'folder')
+    throw new Error('The destination folder no longer exists.')
+  if (isAncestorOrSelf(path, newParentPath))
+    throw new Error('A folder cannot be moved into itself or one of its subfolders.')
 
   const newName = await uniqueChildName(newParentPath, options?.desiredName ?? node.name)
   const newRoot = joinPath(newParentPath, newName)
@@ -291,8 +280,9 @@ export async function moveNode(path: string, newParentPath: string, options?: {
   for (const child of subtree) {
     if (child.hasBlob) {
       const blob = await readBlob(child.path)
-      if (blob)
-        blobs.set(child.path, blob)
+      if (!blob)
+        throw new Error(`The contents of “${child.name}” are unavailable.`)
+      blobs.set(child.path, blob)
     }
   }
 
@@ -335,15 +325,106 @@ export async function moveNode(path: string, newParentPath: string, options?: {
   return getNode(newRoot)
 }
 
+/** Copy a complete node subtree, including any stored file blobs. */
+async function copyNode(path: string, newParentPath: string): Promise<VfsNode> {
+  const node = await getNode(path)
+  if (!node)
+    throw new Error('The clipboard item no longer exists.')
+  if (node.system || isAncestorOrSelf(RECYCLE_BIN_PATH, path))
+    throw new Error('This item cannot be copied.')
+
+  const parent = await getNode(newParentPath)
+  if (!parent || parent.type !== 'folder' || parent.system || isAncestorOrSelf(RECYCLE_BIN_PATH, newParentPath))
+    throw new Error('This folder cannot accept pasted items.')
+  if (isAncestorOrSelf(path, newParentPath))
+    throw new Error('A folder cannot be copied into itself or one of its subfolders.')
+
+  const subtree = await collectSubtree(path)
+  const blobs = new Map<string, Blob>()
+  for (const child of subtree) {
+    if (child.hasBlob) {
+      const blob = await readBlob(child.path)
+      if (!blob)
+        throw new Error(`The contents of “${child.name}” are unavailable.`)
+      blobs.set(child.path, blob)
+    }
+  }
+
+  const desiredName = node.parentPath === newParentPath
+    ? `Copy of ${node.name}`
+    : node.name
+  const newName = await uniqueChildName(newParentPath, desiredName)
+  const newRoot = joinPath(newParentPath, newName)
+  const now = Date.now()
+  await runTransaction([NODES, BLOBS], 'readwrite', (tx) => {
+    const nodeStore = tx.objectStore(NODES)
+    const blobStore = tx.objectStore(BLOBS)
+    for (const child of subtree) {
+      const isRoot = child.path === path
+      const newPath = isRoot
+        ? newRoot
+        : newRoot + child.path.slice(path.length)
+      const copied: VfsNode = {
+        ...child,
+        path: newPath,
+        parentPath: getParentPath(newPath),
+        name: isRoot ? newName : child.name,
+        createdAt: isRoot ? now : child.createdAt,
+        modifiedAt: isRoot ? now : child.modifiedAt,
+      }
+      delete copied.originalPath
+      delete copied.deletedAt
+      nodeStore.add(copied)
+      const blob = blobs.get(child.path)
+      if (blob)
+        blobStore.put({ path: newPath, blob } satisfies BlobRecord)
+    }
+  })
+
+  const copied = await getNode(newRoot)
+  if (!copied)
+    throw new Error('The copied item could not be found.')
+  return copied
+}
+
+/** Paste a clipboard item into a writable folder. */
+export async function pasteNode(clipboard: FileClipboard, newParentPath: string): Promise<VfsNode> {
+  const node = await getNode(clipboard.path)
+  if (!node)
+    throw new Error('The clipboard item no longer exists.')
+  if (node.system || isAncestorOrSelf(RECYCLE_BIN_PATH, node.path))
+    throw new Error('This item cannot be pasted.')
+
+  const parent = await getNode(newParentPath)
+  if (!parent || parent.type !== 'folder' || parent.system || isAncestorOrSelf(RECYCLE_BIN_PATH, newParentPath))
+    throw new Error('This folder cannot accept pasted items.')
+
+  if (clipboard.operation === 'copy')
+    return copyNode(node.path, newParentPath)
+
+  if (isAncestorOrSelf(node.path, newParentPath))
+    throw new Error('A folder cannot be moved into itself or one of its subfolders.')
+  if (node.parentPath === newParentPath)
+    return node
+
+  const moved = await moveNode(node.path, newParentPath)
+  if (!moved)
+    throw new Error('The clipboard item could not be moved.')
+  return moved
+}
+
 /** Soft-delete: move a node into the Recycle Bin, remembering where it was. */
-export function recycleNode(path: string): Promise<VfsNode | undefined> {
+export async function recycleNode(path: string): Promise<VfsNode | undefined> {
+  const node = await getNode(path)
+  if (!node || node.system || isAncestorOrSelf(RECYCLE_BIN_PATH, node.path))
+    return undefined
   return moveNode(path, RECYCLE_BIN_PATH, { recycleFrom: path })
 }
 
 /** Restore a recycled node to its original location (or My Documents). */
 export async function restoreNode(path: string): Promise<VfsNode | undefined> {
   const node = await getNode(path)
-  if (!node)
+  if (!node || node.parentPath !== RECYCLE_BIN_PATH || !node.originalPath)
     return undefined
 
   const originalPath = node.originalPath
@@ -359,12 +440,6 @@ export async function restoreNode(path: string): Promise<VfsNode | undefined> {
   })
 }
 
-/** Permanently delete every item currently in the Recycle Bin. */
-export async function emptyRecycleBin(): Promise<void> {
-  const children = await listChildren(RECYCLE_BIN_PATH)
-  for (const child of children)
-    await deleteNode(child.path)
-}
 export function readBlob(path: string): Promise<Blob | undefined> {
   return runTransaction(BLOBS, 'readonly', async (tx) => {
     const record = await requestToPromise(tx.objectStore(BLOBS).get(path) as IDBRequest<BlobRecord | undefined>)

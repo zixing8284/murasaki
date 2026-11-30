@@ -29,6 +29,11 @@ Docs only: `pnpm docs:dev` → `http://localhost:3000/programs/docs/`
 The Community window requires a separately configured service; see
 [`packages/community-service/README.md`](packages/community-service/README.md).
 
+My Documents stores its virtual files in the browser. Use the toolbar, Edit or
+context menus, or Ctrl+X/C/V to cut, copy and paste files and folders. Delete
+sends items to the Recycle Bin, where they can be restored; permanent deletion
+is not available.
+
 ## Acknowledgements
 
 - [98.css](https://jdan.github.io/98.css/) — CSS styling

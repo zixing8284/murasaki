@@ -39,6 +39,8 @@ press is actually on the glyph or label. See
   path when no large variant is registered.
 - The **selected** icon is tinted (a filter approximating the Win98 blue blend)
   so selection reads on the glyph as well as the label.
+- Explorer tiles align to the top of each row. A taller wrapped filename must
+  not shift the icons or filename starts of neighboring tiles.
 
 ## Variants
 

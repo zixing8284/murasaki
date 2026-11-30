@@ -38,9 +38,7 @@ export function formatSize(bytes: number): string {
       : Math.round(kb)}KB`
   }
   const mb = kb / 1024
-  return `${mb < 10
-    ? mb.toFixed(1)
-    : Math.round(mb)}MB`
+  return `${mb.toFixed(1)}MB`
 }
 
 /** Windows-style last-modified date, e.g. `12/31/99 12:00 PM`. */

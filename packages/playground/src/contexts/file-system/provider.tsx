@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { CreateFileOptions, VfsNode } from './types'
+import type { CreateFileOptions, FileClipboard, VfsNode } from './types'
 import { useEffect, useState } from 'react'
 import { ICON } from '../../lib/icons'
 import { requestPersistentStorage } from '../desktop-files/storage'
@@ -8,20 +8,21 @@ import { FileSystemContext } from './context'
 import {
   createFile as dbCreateFile,
   createFolder as dbCreateFolder,
-  deleteNode as dbDeleteNode,
-  emptyRecycleBin as dbEmptyRecycleBin,
+  pasteNode as dbPasteNode,
   recycleNode as dbRecycleNode,
   renameNode as dbRenameNode,
   restoreNode as dbRestoreNode,
   saveTextFile as dbSaveTextFile,
   seedIfEmpty,
 } from './db'
+import { isAncestorOrSelf } from './vfs-path'
 
 const FOLDER_ICON = ICON.folderClosed.sm
 
 export function FileSystemProvider({ children }: { children: ReactNode }): React.ReactElement {
   const [loading, setLoading] = useState(true)
   const [revision, setRevision] = useState(0)
+  const [clipboard, setClipboard] = useState<FileClipboard | null>(null)
 
   useEffect(() => {
     let active = true
@@ -58,6 +59,16 @@ export function FileSystemProvider({ children }: { children: ReactNode }): React
     return node
   }
 
+  const paste = async (parentPath: string): Promise<VfsNode> => {
+    if (!clipboard)
+      throw new Error('There is no item to paste.')
+    const node = await dbPasteNode(clipboard, parentPath)
+    if (clipboard.operation === 'cut')
+      setClipboard(null)
+    bump()
+    return node
+  }
+
   const importFiles = async (
     parentPath: string,
     files: File[],
@@ -85,13 +96,10 @@ export function FileSystemProvider({ children }: { children: ReactNode }): React
     return created
   }
 
-  const remove = async (path: string): Promise<void> => {
-    await dbDeleteNode(path)
-    bump()
-  }
-
   const recycle = async (path: string): Promise<VfsNode | undefined> => {
     const node = await dbRecycleNode(path)
+    if (node && clipboard && isAncestorOrSelf(path, clipboard.path))
+      setClipboard(null)
     bump()
     return node
   }
@@ -102,13 +110,14 @@ export function FileSystemProvider({ children }: { children: ReactNode }): React
     return node
   }
 
-  const emptyRecycleBin = async (): Promise<void> => {
-    await dbEmptyRecycleBin()
-    bump()
-  }
-
   const rename = async (path: string, newName: string): Promise<VfsNode | undefined> => {
     const node = await dbRenameNode(path, newName)
+    if (node && clipboard && isAncestorOrSelf(path, clipboard.path)) {
+      setClipboard({
+        ...clipboard,
+        path: node.path + clipboard.path.slice(path.length),
+      })
+    }
     bump()
     return node
   }
@@ -122,13 +131,14 @@ export function FileSystemProvider({ children }: { children: ReactNode }): React
   const value = {
     loading,
     revision,
+    clipboard,
+    setClipboard,
+    paste,
     createFolder,
     createFile,
     importFiles,
-    remove,
     recycle,
     restore,
-    emptyRecycleBin,
     rename,
     saveTextFile,
   }

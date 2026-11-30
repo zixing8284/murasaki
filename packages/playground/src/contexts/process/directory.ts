@@ -293,7 +293,7 @@ const directory = {
     ),
     defaultTitle: 'My Documents',
     icon: ICON.folderMyDocs,
-    singleton: true,
+    singleton: false,
     showOnDesktop: true,
     startMenu: { folder: 'documents', order: 10 },
     defaultSize: { width: 640, height: 460 },

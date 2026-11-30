@@ -12,6 +12,11 @@ import type { AppId } from '../process/directory'
  */
 export type VfsNodeType = 'folder' | 'file'
 
+export interface FileClipboard {
+  path: string
+  operation: 'cut' | 'copy'
+}
+
 export interface VfsNode {
   /** Canonical unique key: slash-joined names from the root. */
   path: string

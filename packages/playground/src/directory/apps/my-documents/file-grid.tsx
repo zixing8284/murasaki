@@ -92,6 +92,7 @@ function Thumbnail({ node }: { node: VfsNode }): ReactElement {
 interface ItemProps {
   node: VfsNode
   selected: boolean
+  cut: boolean
   renaming: boolean
   onSelect: () => void
   onOpen: () => void
@@ -99,7 +100,7 @@ interface ItemProps {
   onRenameCancel: () => void
 }
 
-function IconItem({ node, view, selected, renaming, onSelect, onOpen, onRenameCommit, onRenameCancel }: ItemProps & { view: 'large' | 'small' | 'list' | 'thumbnails' }): ReactElement {
+function IconItem({ node, view, selected, cut, renaming, onSelect, onOpen, onRenameCommit, onRenameCancel }: ItemProps & { view: 'large' | 'small' | 'list' | 'thumbnails' }): ReactElement {
   const large = view === 'large'
   const thumbs = view === 'thumbnails'
   const tile = large || thumbs
@@ -108,7 +109,8 @@ function IconItem({ node, view, selected, renaming, onSelect, onOpen, onRenameCo
       type="button"
       data-fs-path={node.path}
       data-selected={selected || undefined}
-      className={`pointer-events-none text-(--window-text) outline-none ${thumbs
+      data-cut={cut || undefined}
+      className={`pointer-events-none text-(--window-text) outline-none ${cut ? 'opacity-50 ' : ''}${tile ? 'self-start ' : ''}${thumbs
         ? 'w-24'
         : large ? 'w-18' : 'w-40 px-1 py-0.5'}`}
       onClick={renaming ? undefined : onSelect}
@@ -191,14 +193,15 @@ function DetailsHeaderCell({ label: text, sortKey, sort, onSort, align = 'left' 
   )
 }
 
-function DetailsRow({ node, selected, renaming, onSelect, onOpen, onRenameCommit, onRenameCancel }: ItemProps): ReactElement {
+function DetailsRow({ node, selected, cut, renaming, onSelect, onOpen, onRenameCommit, onRenameCancel }: ItemProps): ReactElement {
   return (
     <button
       type="button"
       style={DETAILS_COLUMNS}
       data-fs-path={node.path}
       data-selected={selected || undefined}
-      className="grid w-full items-center py-px text-left outline-none"
+      data-cut={cut || undefined}
+      className={`grid w-full items-center py-px text-left outline-none ${cut ? 'opacity-50' : ''}`}
       onClick={renaming ? undefined : onSelect}
       onDoubleClick={renaming ? undefined : onOpen}
       onKeyDown={(event) => {
@@ -233,6 +236,7 @@ export interface FileGridProps {
   nodes: VfsNode[]
   view: FileGridView
   selectedPath: string | null
+  cutPath: string | null
   renamePath: string | null
   sort: SortState
   onSelect: (path: string | null) => void
@@ -246,6 +250,7 @@ export function FileGrid({
   nodes,
   view,
   selectedPath,
+  cutPath,
   renamePath,
   sort,
   onSelect,
@@ -268,6 +273,7 @@ export function FileGrid({
             key={node.path}
             node={node}
             selected={selectedPath === node.path}
+            cut={cutPath === node.path}
             renaming={renamePath === node.path}
             onSelect={() => onSelect(node.path)}
             onOpen={() => onOpen(node)}
@@ -298,6 +304,7 @@ export function FileGrid({
           node={node}
           view={view}
           selected={selectedPath === node.path}
+          cut={cutPath === node.path}
           renaming={renamePath === node.path}
           onSelect={() => onSelect(node.path)}
           onOpen={() => onOpen(node)}

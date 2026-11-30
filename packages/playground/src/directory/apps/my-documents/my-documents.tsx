@@ -194,13 +194,16 @@ function FolderContent({ children, writable, onContextTarget, onDeselect, onDrop
 
   const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>): void => {
     const el = (event.target as HTMLElement).closest('[data-fs-path]')
-    onContextTarget(el?.getAttribute('data-fs-path') ?? null)
+    const path = el?.getAttribute('data-fs-path') ?? null
+    onContextTarget(path)
     event.preventDefault()
     openAt(event.clientX, event.clientY)
   }
   const handleClick = (event: React.MouseEvent<HTMLDivElement>): void => {
-    if (!(event.target as HTMLElement).closest('[data-fs-path]'))
+    if (!(event.target as HTMLElement).closest('[data-fs-path]')) {
       onDeselect()
+      event.currentTarget.focus()
+    }
   }
   const hasFiles = (event: React.DragEvent): boolean =>
     Array.from(event.dataTransfer.types).includes('Files')
@@ -208,6 +211,7 @@ function FolderContent({ children, writable, onContextTarget, onDeselect, onDrop
   return (
     <ScrollArea className="min-h-0 min-w-0 flex-1 bg-(--window)">
       <div
+        tabIndex={0}
         className="min-h-full min-w-full"
         onContextMenu={handleContextMenu}
         onClick={handleClick}
@@ -266,20 +270,15 @@ function ImportProgressDialog({ done, total }: { done: number, total: number }):
   )
 }
 
-function ConfirmDeleteDialog({ node, permanent, onCancel, onConfirm }: {
+function ConfirmRecycleDialog({ node, onCancel, onConfirm }: {
   node: VfsNode
-  permanent: boolean
   onCancel: () => void
   onConfirm: () => void
 }): ReactElement {
   return (
-    <DialogWindow title={permanent ? 'Confirm File Delete' : 'Confirm Delete'} onClose={onCancel}>
+    <DialogWindow title="Confirm Delete" onClose={onCancel}>
       <div className="flex w-80 max-w-[90vw] flex-col gap-3 p-4">
-        <p>
-          {permanent
-            ? `Are you sure you want to permanently delete ‘${node.name}’?`
-            : `Are you sure you want to send ‘${node.name}’ to the Recycle Bin?`}
-        </p>
+        <p>{`Are you sure you want to send ‘${node.name}’ to the Recycle Bin?`}</p>
         <div className="flex justify-end gap-2">
           <Button className="px-6" onClick={onConfirm}>Yes</Button>
           <Button className="px-6" onClick={onCancel}>No</Button>
@@ -289,18 +288,13 @@ function ConfirmDeleteDialog({ node, permanent, onCancel, onConfirm }: {
   )
 }
 
-function ConfirmEmptyDialog({ count, onCancel, onConfirm }: {
-  count: number
-  onCancel: () => void
-  onConfirm: () => void
-}): ReactElement {
+function OperationErrorDialog({ message, onClose }: { message: string, onClose: () => void }): ReactElement {
   return (
-    <DialogWindow title="Confirm Multiple File Delete" onClose={onCancel}>
+    <DialogWindow title="Cannot Complete Operation" onClose={onClose}>
       <div className="flex w-80 max-w-[90vw] flex-col gap-3 p-4">
-        <p>{`Are you sure you want to permanently delete these ${count} item(s)?`}</p>
+        <p>{message}</p>
         <div className="flex justify-end gap-2">
-          <Button className="px-6" onClick={onConfirm}>Yes</Button>
-          <Button className="px-6" onClick={onCancel}>No</Button>
+          <Button className="px-6" onClick={onClose}>OK</Button>
         </div>
       </div>
     </DialogWindow>
@@ -316,7 +310,7 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
   const [nav, setNav] = useState<NavState>(() => ({
     history: [
       [
-        ...toSegments(DEFAULT_PATH),
+        ...toSegments(launch?.path ?? DEFAULT_PATH),
       ],
     ],
     index: 0,
@@ -328,21 +322,21 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
   const [showSearch, setShowSearch] = useState(false)
   const [sort, setSort] = useState<{ key: SortKey, dir: 'asc' | 'desc' }>({ key: 'name', dir: 'asc' })
   const [view, setView] = useState<FileGridView>('large')
-  const [showTree, setShowTree] = useState(true)
+  const [showTree, setShowTree] = useState(false)
   const [treeWidth, setTreeWidth] = useState(180)
   const [showStandardButtons, setShowStandardButtons] = useState(true)
   const [showAddressBar, setShowAddressBar] = useState(true)
-  const [showToolbarText, setShowToolbarText] = useState(true)
+  const [showToolbarText, setShowToolbarText] = useState(false)
   const [showStatusBar, setShowStatusBar] = useState(true)
   const [contextPath, setContextPath] = useState<string | null>(null)
   const [contentEl, setContentEl] = useState<HTMLDivElement | null>(null)
   const [importState, setImportState] = useState<{ done: number, total: number } | null>(null)
-  const [confirmDelete, setConfirmDelete] = useState<{ node: VfsNode, permanent: boolean } | null>(null)
-  const [confirmEmpty, setConfirmEmpty] = useState(false)
+  const [confirmRecycle, setConfirmRecycle] = useState<VfsNode | null>(null)
+  const [operationError, setOperationError] = useState<string | null>(null)
 
   const path = nav.history[nav.index]
   const canonicalPath = fromSegments(path)
-  const inRecycleBin = canonicalPath === RECYCLE_BIN_PATH
+  const inRecycleBin = isAncestorOrSelf(RECYCLE_BIN_PATH, canonicalPath)
   const canBack = nav.index > 0
   const canForward = nav.index < nav.history.length - 1
   const canUp = path.length > 1
@@ -351,6 +345,10 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
   const nodeByPath = new Map(allNodes.map(node => [node.path, node]))
   const folderNode = nodeByPath.get(canonicalPath) ?? null
   const writable = folderNode != null && !folderNode.system
+  const clipboardNode = fs.clipboard
+    ? nodeByPath.get(fs.clipboard.path) ?? null
+    : null
+  const canPaste = clipboardNode != null && writable && !inRecycleBin
 
   const searchQuery = search.trim().toLowerCase()
   const searching = searchQuery.length > 0
@@ -432,6 +430,8 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
   }
 
   const openNode = (node: VfsNode): void => {
+    if (inRecycleBin)
+      return
     if (node.type === 'folder') {
       navigate(node.path)
       return
@@ -496,33 +496,95 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
       setSelectedPath(node.path)
   }
 
-  const runDelete = async (): Promise<void> => {
-    if (!confirmDelete)
+  const runRecycle = async (): Promise<void> => {
+    if (!confirmRecycle)
       return
-    const { node, permanent } = confirmDelete
-    setConfirmDelete(null)
+    const node = confirmRecycle
+    setConfirmRecycle(null)
     if (selectedPath === node.path)
       setSelectedPath(null)
-    if (permanent)
-      await fs.remove(node.path)
-    else
-      await fs.recycle(node.path)
+    try {
+      const recycled = await fs.recycle(node.path)
+      if (!recycled)
+        throw new Error('This item cannot be moved to the Recycle Bin.')
+    }
+    catch (error) {
+      setOperationError(error instanceof Error
+        ? error.message
+        : 'The item could not be moved to the Recycle Bin.')
+    }
   }
 
-  const requestDelete = (node: VfsNode): void => {
-    setConfirmDelete({ node, permanent: inRecycleBin })
+  const requestRecycle = (node: VfsNode): void => {
+    setConfirmRecycle(node)
   }
 
   const restore = async (node: VfsNode): Promise<void> => {
     if (selectedPath === node.path)
       setSelectedPath(null)
-    await fs.restore(node.path)
+    try {
+      const restored = await fs.restore(node.path)
+      if (!restored)
+        throw new Error('This item could not be restored.')
+    }
+    catch (error) {
+      setOperationError(error instanceof Error
+        ? error.message
+        : 'This item could not be restored.')
+    }
   }
 
-  const runEmptyRecycleBin = async (): Promise<void> => {
-    setConfirmEmpty(false)
-    setSelectedPath(null)
-    await fs.emptyRecycleBin()
+  const paste = async (targetPath = canonicalPath): Promise<void> => {
+    const target = nodeByPath.get(targetPath)
+    if (!clipboardNode || !target || target.system || target.type !== 'folder' || isAncestorOrSelf(RECYCLE_BIN_PATH, targetPath))
+      return
+    try {
+      const node = await fs.paste(targetPath)
+      if (targetPath === canonicalPath)
+        setSelectedPath(node.path)
+    }
+    catch (error) {
+      setOperationError(error instanceof Error
+        ? error.message
+        : 'The item could not be pasted.')
+    }
+  }
+
+  const handleExplorerKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    const target = event.target
+    if (target instanceof HTMLElement
+      && (target.isContentEditable
+        || target instanceof HTMLInputElement
+        || target instanceof HTMLTextAreaElement
+        || target instanceof HTMLSelectElement)) {
+      return
+    }
+
+    const key = event.key.toLowerCase()
+    const modifier = event.ctrlKey || event.metaKey
+    if (modifier && (key === 'x' || key === 'c')) {
+      if (!selectedNode || selectedNode.system || inRecycleBin)
+        return
+      event.preventDefault()
+      fs.setClipboard({
+        path: selectedNode.path,
+        operation: key === 'x'
+          ? 'cut'
+          : 'copy',
+      })
+    }
+    else if (modifier && key === 'v') {
+      if (!canPaste)
+        return
+      event.preventDefault()
+      void paste()
+    }
+    else if (key === 'delete' && !inRecycleBin) {
+      if (!selectedNode || selectedNode.system)
+        return
+      event.preventDefault()
+      requestRecycle(selectedNode)
+    }
   }
 
   const importDropped = async (files: File[]): Promise<void> => {
@@ -568,7 +630,7 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
   const recentLocations = recent.filter(entry => entry !== canonicalPath)
 
   return (
-    <div ref={setContentEl} className="flex h-full min-h-0 flex-col bg-(--surface) text-(--window-text)">
+    <div ref={setContentEl} onKeyDown={handleExplorerKeyDown} className="flex h-full min-h-0 flex-col bg-(--surface) text-(--window-text)">
       <InactiveClickGuard windowId={windowId}>
         <WindowMenuBar>
           <WindowMenuBarMenu value="file">
@@ -586,10 +648,12 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
                   <MenuItem reserveIconSpace onClick={() => createFile('New HTML Document.html')}>HTML Document</MenuItem>
                 </MenuSubContent>
               </MenuSub>
-              <MenuItem reserveIconSpace disabled={!contextNode && !selectedNode} onClick={() => openNode((contextNode ?? selectedNode)!)}>{withAccel('Open', 0)}</MenuItem>
+              <MenuItem reserveIconSpace disabled={!selectedNode || inRecycleBin} onClick={() => selectedNode && openNode(selectedNode)}>{withAccel('Open', 0)}</MenuItem>
               <MenuSeparator />
               <MenuItem reserveIconSpace disabled={!selectedNode || inRecycleBin} onClick={() => selectedNode && setRenamePath(selectedNode.path)}>Rename</MenuItem>
-              <MenuItem reserveIconSpace disabled={!selectedNode || selectedNode.system} onClick={() => selectedNode && requestDelete(selectedNode)}>{withAccel('Delete', 0)}</MenuItem>
+              {inRecycleBin
+                ? <MenuItem reserveIconSpace disabled={!selectedNode} onClick={() => selectedNode && void restore(selectedNode)}>Restore</MenuItem>
+                : <MenuItem reserveIconSpace disabled={!selectedNode || selectedNode.system} onClick={() => selectedNode && requestRecycle(selectedNode)}>{withAccel('Delete', 0)}</MenuItem>}
             </WindowMenuBarContent>
           </WindowMenuBarMenu>
           <WindowMenuBarMenu value="edit">
@@ -598,9 +662,21 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
               dit
             </WindowMenuBarTrigger>
             <WindowMenuBarContent>
-              <MenuItem reserveIconSpace disabled>{withAccel('Cut', 2)}</MenuItem>
-              <MenuItem reserveIconSpace disabled>{withAccel('Copy', 0)}</MenuItem>
-              <MenuItem reserveIconSpace disabled>{withAccel('Paste', 0)}</MenuItem>
+              <MenuItem
+                reserveIconSpace
+                disabled={!selectedNode || selectedNode.system || inRecycleBin}
+                onClick={() => selectedNode && fs.setClipboard({ path: selectedNode.path, operation: 'cut' })}
+              >
+                {withAccel('Cut', 2)}
+              </MenuItem>
+              <MenuItem
+                reserveIconSpace
+                disabled={!selectedNode || selectedNode.system || inRecycleBin}
+                onClick={() => selectedNode && fs.setClipboard({ path: selectedNode.path, operation: 'copy' })}
+              >
+                {withAccel('Copy', 0)}
+              </MenuItem>
+              <MenuItem reserveIconSpace disabled={!canPaste} onClick={() => void paste()}>{withAccel('Paste', 0)}</MenuItem>
               <MenuSeparator />
               <MenuItem reserveIconSpace disabled>{withAccel('Select All', 7)}</MenuItem>
             </WindowMenuBarContent>
@@ -657,7 +733,7 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
       </InactiveClickGuard>
 
       {/* Toolbar (Standard Buttons) */}
-      {showStandardButtons && (
+      {showStandardButtons && !inRecycleBin && (
         <div className="flex items-stretch gap-0.5 border-b border-(--button-shadow) bg-(--button-face) px-1 py-0.5">
           <ToolbarButton label="Back" icon={canBack ? ICONS.back : ICONS.backDisabled} disabled={!canBack} showText={showToolbarText} onClick={back} />
           <ToolbarButton label="Forward" icon={canForward ? ICONS.forward : ICONS.forwardDisabled} disabled={!canForward} showText={showToolbarText} onClick={forward} />
@@ -675,6 +751,10 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
           </ContextMenu>
           <ToolbarButton label="Up" icon={ICONS.up} disabled={!canUp} showText={showToolbarText} onClick={up} />
           <ToolbarSeparator />
+          <ToolbarButton label="Cut" icon={ICONS.cut} disabled={!selectedNode || selectedNode.system} showText={showToolbarText} onClick={() => selectedNode && fs.setClipboard({ path: selectedNode.path, operation: 'cut' })} />
+          <ToolbarButton label="Copy" icon={ICONS.copy} disabled={!selectedNode || selectedNode.system} showText={showToolbarText} onClick={() => selectedNode && fs.setClipboard({ path: selectedNode.path, operation: 'copy' })} />
+          <ToolbarButton label="Paste" icon={ICONS.paste} disabled={!canPaste} showText={showToolbarText} onClick={() => void paste()} />
+          <ToolbarSeparator />
           <ToolbarButton label="Search" icon={ICONS.search} pressed={showSearch} showText={showToolbarText} onClick={toggleSearch} />
           <ToolbarButton label="Folders" icon={ICONS.folders} pressed={showTree} showText={showToolbarText} onClick={() => setShowTree(value => !value)} />
           <ToolbarSeparator />
@@ -683,7 +763,7 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
       )}
 
       {/* Address bar */}
-      {showAddressBar && (
+      {showAddressBar && !inRecycleBin && (
         <div className="flex items-center gap-2 border-b border-(--button-shadow) bg-(--button-face) px-2 py-0.5">
           <span className="shrink-0 text-(--button-text)">Address</span>
           <div className="flex min-w-0 flex-1">
@@ -732,7 +812,7 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
 
       {/* Split view */}
       <div className="m-0.5 flex min-h-0 flex-1 bg-(--window) shadow-(--shadow-border-field)">
-        {showTree && (
+        {showTree && !inRecycleBin && (
           <>
             <div className="flex min-h-0 flex-col" style={{ width: treeWidth }}>
               <div className="flex items-center justify-between gap-1 border-b border-(--button-shadow) px-1 py-0.5">
@@ -758,7 +838,10 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
         <ContextMenu container={contentEl}>
           <FolderContent
             writable={writable}
-            onContextTarget={setContextPath}
+            onContextTarget={(targetPath) => {
+              setContextPath(targetPath)
+              setSelectedPath(targetPath)
+            }}
             onDeselect={() => setSelectedPath(null)}
             onDropFiles={files => void importDropped(files)}
           >
@@ -766,6 +849,9 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
               nodes={displayNodes}
               view={view}
               selectedPath={selectedPath}
+              cutPath={fs.clipboard?.operation === 'cut'
+                ? fs.clipboard.path
+                : null}
               renamePath={renamePath}
               sort={sort}
               onSelect={setSelectedPath}
@@ -780,32 +866,34 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
               {contextNode
                 ? (
                     <>
-                      <MenuItem reserveIconSpace className="font-bold" onClick={() => contextNode && openNode(contextNode)}>{withAccel('Open', 0)}</MenuItem>
-                      {contextNode.type === 'folder'
-                        ? <MenuItem reserveIconSpace onClick={() => contextNode && openNode(contextNode)}>{withAccel('Explore', 0)}</MenuItem>
-                        : <MenuItem reserveIconSpace disabled>{withAccel('Explore', 0)}</MenuItem>}
-                      <MenuSeparator />
                       {inRecycleBin
                         ? (
-                            <>
-                              <MenuItem reserveIconSpace onClick={() => contextNode && void restore(contextNode)}>{withAccel('Restore', 0)}</MenuItem>
-                              <MenuItem reserveIconSpace onClick={() => contextNode && requestDelete(contextNode)}>{withAccel('Delete', 0)}</MenuItem>
-                            </>
+                            <MenuItem reserveIconSpace onClick={() => contextNode && void restore(contextNode)}>{withAccel('Restore', 0)}</MenuItem>
                           )
                         : (
                             <>
+                              <MenuItem reserveIconSpace className="font-bold" onClick={() => openNode(contextNode)}>{withAccel('Open', 0)}</MenuItem>
+                              {contextNode.type === 'folder' && <MenuItem reserveIconSpace onClick={() => openNode(contextNode)}>{withAccel('Explore', 0)}</MenuItem>}
+                              <MenuSeparator />
+                              <MenuItem reserveIconSpace disabled={contextNode.system} onClick={() => contextNode && fs.setClipboard({ path: contextNode.path, operation: 'cut' })}>{withAccel('Cut', 2)}</MenuItem>
+                              <MenuItem reserveIconSpace disabled={contextNode.system} onClick={() => contextNode && fs.setClipboard({ path: contextNode.path, operation: 'copy' })}>{withAccel('Copy', 0)}</MenuItem>
+                              <MenuSeparator />
                               <MenuItem reserveIconSpace disabled={contextNode.system} onClick={() => setRenamePath(contextNode.path)}>{withAccel('Rename', 3)}</MenuItem>
-                              <MenuItem reserveIconSpace disabled={contextNode.system} onClick={() => contextNode && requestDelete(contextNode)}>{withAccel('Delete', 0)}</MenuItem>
+                              <MenuItem reserveIconSpace disabled={contextNode.system} onClick={() => contextNode && requestRecycle(contextNode)}>{withAccel('Delete', 0)}</MenuItem>
                             </>
                           )}
+                      {!inRecycleBin && contextNode.type === 'folder' && !contextNode.system && (
+                        <>
+                          <MenuSeparator />
+                          <MenuItem reserveIconSpace disabled={!clipboardNode} onClick={() => void paste(contextNode.path)}>{withAccel('Paste', 0)}</MenuItem>
+                        </>
+                      )}
                     </>
                   )
                 : (
                     <>
                       {inRecycleBin
-                        ? (
-                            <MenuItem reserveIconSpace disabled={objectCount === 0} onClick={() => setConfirmEmpty(true)}>Empty Recycle Bin</MenuItem>
-                          )
+                        ? null
                         : (
                             <>
                               <MenuSub>
@@ -817,6 +905,8 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
                                   <MenuItem reserveIconSpace onClick={() => createFile('New HTML Document.html')}>HTML Document</MenuItem>
                                 </MenuSubContent>
                               </MenuSub>
+                              <MenuSeparator />
+                              <MenuItem reserveIconSpace disabled={!canPaste} onClick={() => void paste()}>{withAccel('Paste', 0)}</MenuItem>
                               <MenuSeparator />
                               <MenuItem reserveIconSpace disabled={!canBack} onClick={back}>{withAccel('Back', 0)}</MenuItem>
                               <MenuItem reserveIconSpace disabled={!canForward} onClick={forward}>{withAccel('Forward', 0)}</MenuItem>
@@ -858,41 +948,40 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
         <WindowStatusBar>
           <WindowStatusBarField grow>
             {selectedNode
-              ? '1 object selected'
-              : `${objectCount} object(s)`}
+              ? '1 object(s) selected'
+              : inRecycleBin && objectCount === 0
+                ? 'Recycle Bin is empty'
+                : `${objectCount} object(s)`}
           </WindowStatusBarField>
-          <WindowStatusBarField grow={false} className="w-24">
-            {selectedNode
-              ? (selectedNode.type === 'file'
-                  ? formatSize(selectedNode.size)
-                  : '')
-              : (totalSize > 0
-                  ? formatSize(totalSize)
-                  : '')}
-          </WindowStatusBarField>
-          <WindowStatusBarField grow={false} className="flex w-32 items-center gap-1">
-            <img src={assetPath(FS_ICONS.myComputer)} alt="" className="size-4 shrink-0 pixelated" draggable={false} />
-            <span className="truncate">My Computer</span>
-          </WindowStatusBarField>
+          {!inRecycleBin && (
+            <>
+              <WindowStatusBarField grow={false} className="w-24">
+                {selectedNode
+                  ? (selectedNode.type === 'file'
+                      ? formatSize(selectedNode.size)
+                      : '')
+                  : (totalSize > 0
+                      ? formatSize(totalSize)
+                      : '')}
+              </WindowStatusBarField>
+              <WindowStatusBarField grow={false} className="flex w-32 items-center gap-1">
+                <img src={assetPath(FS_ICONS.myComputer)} alt="" className="size-4 shrink-0 pixelated" draggable={false} />
+                <span className="truncate">My Computer</span>
+              </WindowStatusBarField>
+            </>
+          )}
         </WindowStatusBar>
       )}
 
       {importState && <ImportProgressDialog done={importState.done} total={importState.total} />}
-      {confirmDelete && (
-        <ConfirmDeleteDialog
-          node={confirmDelete.node}
-          permanent={confirmDelete.permanent}
-          onCancel={() => setConfirmDelete(null)}
-          onConfirm={() => void runDelete()}
+      {confirmRecycle && (
+        <ConfirmRecycleDialog
+          node={confirmRecycle}
+          onCancel={() => setConfirmRecycle(null)}
+          onConfirm={() => void runRecycle()}
         />
       )}
-      {confirmEmpty && (
-        <ConfirmEmptyDialog
-          count={objectCount}
-          onCancel={() => setConfirmEmpty(false)}
-          onConfirm={() => void runEmptyRecycleBin()}
-        />
-      )}
+      {operationError && <OperationErrorDialog message={operationError} onClose={() => setOperationError(null)} />}
     </div>
   )
 }

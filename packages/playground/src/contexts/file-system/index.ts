@@ -16,7 +16,7 @@ export {
 } from './hooks'
 export { FileSystemProvider } from './provider'
 export { DEFAULT_PATH, RECYCLE_BIN_PATH } from './seed'
-export type { CreateFileOptions, VfsNode, VfsNodeType } from './types'
+export type { CreateFileOptions, FileClipboard, VfsNode, VfsNodeType } from './types'
 export {
   fromSegments,
   getName,

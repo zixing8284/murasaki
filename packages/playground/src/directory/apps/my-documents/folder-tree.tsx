@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { VfsNode } from '../../../contexts/file-system'
 import { TreeView, TreeViewItem } from '@murasaki-io/react98'
 import { useState } from 'react'
-import { fromSegments, RECYCLE_BIN_PATH, ROOT_PATH, toSegments } from '../../../contexts/file-system'
+import { fromSegments, isAncestorOrSelf, RECYCLE_BIN_PATH, ROOT_PATH, toSegments } from '../../../contexts/file-system'
 import { assetPath } from '../../../lib/asset-path'
 import { ICON } from '../../../lib/icons'
 import { FS_ICONS } from './filesystem'
@@ -125,7 +125,7 @@ export function FolderTree({ nodes, currentPath, onNavigate }: FolderTreeProps):
   const childrenByParent = new Map<string, VfsNode[]>()
   let rootNode: VfsNode | null = null
   for (const node of nodes) {
-    if (node.type !== 'folder' || node.hideInTree)
+    if (node.type !== 'folder' || node.hideInTree || (node.path !== RECYCLE_BIN_PATH && isAncestorOrSelf(RECYCLE_BIN_PATH, node.path)))
       continue
     if (node.path === ROOT_PATH) {
       rootNode = node

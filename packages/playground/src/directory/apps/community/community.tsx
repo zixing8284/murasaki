@@ -232,12 +232,27 @@ function Guestbook(): ReactElement {
             <Button
               key={tag}
               type="button"
+              className="min-w-6 px-1"
               aria-label={{ B: 'Bold', I: 'Italic', U: 'Underline' }[tag]}
               disabled={pending}
               onMouseDown={event => event.preventDefault()}
               onClick={event => format(event, tag)}
             >
-              {tag}
+              {tag === 'B'
+                ? <strong>{tag}</strong>
+                : tag === 'I'
+                  ? <em>{tag}</em>
+                  : (
+                      <span className="relative" data-underline-label="">
+                        U
+                        <span
+                          aria-hidden="true"
+                          className="absolute bottom-0 left-1/2 h-px w-[6px] -translate-x-1/2 bg-(--button-text)"
+                          data-underline-rule=""
+                          style={{ marginLeft: -1 }}
+                        />
+                      </span>
+                    )}
             </Button>
           ))}
         </div>

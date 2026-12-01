@@ -23,6 +23,41 @@ function guestbookResponse(page: number, totalPages = 10): Response {
 }
 
 describe('community', () => {
+  it('renders compact formatting buttons with their matching text styles', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => guestbookResponse(1, 1)))
+    const screen = await render(<Community />)
+
+    await expect.element(screen.getByText('Message 1')).toBeVisible()
+
+    const pageButton = screen.container.querySelector<HTMLButtonElement>('button[aria-label="Page 1"]')!
+    const formattingButtons = [
+      ['Bold', 'strong', 'B'],
+      ['Italic', 'em', 'I'],
+      ['Underline', '[data-underline-label]', 'U'],
+    ] as const
+
+    for (const [label, element, text] of formattingButtons) {
+      const button = screen.container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
+      const styledText = button.querySelector<HTMLElement>(element)!
+      expect(button.className).toContain('min-w-6 px-1')
+      expect(button.getBoundingClientRect().width).toBe(pageButton.getBoundingClientRect().width)
+      expect(styledText.textContent).toBe(text)
+      if (label === 'Bold')
+        expect(getComputedStyle(styledText).fontWeight).toBe('700')
+      if (label === 'Italic')
+        expect(getComputedStyle(styledText).fontStyle).toBe('italic')
+      if (label === 'Underline') {
+        const underlineRule = button.querySelector<HTMLElement>('[data-underline-rule]')!
+        const labelRect = styledText.getBoundingClientRect()
+        const ruleRect = underlineRule.getBoundingClientRect()
+        const centerOffset = ruleRect.left + ruleRect.width / 2 - (labelRect.left + labelRect.width / 2)
+        expect(centerOffset).toBeCloseTo(-1, 1)
+        expect(ruleRect.bottom).toBeCloseTo(labelRect.bottom, 1)
+        expect(getComputedStyle(underlineRule).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+      }
+    }
+  })
+
   it('navigates directly between guestbook pages and shows the selected page', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const page = Number(new URL(String(input), location.origin).searchParams.get('page'))

@@ -139,7 +139,7 @@ export function WallpaperTab({
   }
 
   return (
-    <ScrollableTabPanel value="wallpaper" className="gap-2">
+    <ScrollableTabPanel value="wallpaper" className="gap-1 px-1 py-0">
       <input
         ref={fileInputRef}
         type="file"
@@ -149,7 +149,7 @@ export function WallpaperTab({
         onChange={e => void handleFileChange(e)}
       />
 
-      <div className="flex justify-center py-1">
+      <div className="flex justify-center pt-[5.5%]">
         <WallpaperMonitor
           wallpaperSrc={wallpaperPreviewSrc}
           wallpaperMode={selectedWallpaper.mode}
@@ -158,10 +158,10 @@ export function WallpaperTab({
       </div>
 
       <GroupBox label="Wallpaper">
-        <p className="mb-2 text-(--button-text)">Select a picture or pattern:</p>
+        <p className="mb-1 text-(--button-text)">Select a picture or pattern:</p>
 
         <div className="flex gap-3">
-          <FieldPanel className="h-44 flex-2 min-w-0">
+          <FieldPanel className="h-42 flex-2 min-w-0">
             <div
               id="wallpaper-list"
               role="listbox"
@@ -227,8 +227,8 @@ export function WallpaperTab({
             </div>
           </FieldPanel>
 
-          <div className="flex h-44 flex-1 min-w-15 flex-col justify-between">
-            <div className="flex flex-col gap-1">
+          <div className="flex h-42 flex-1 min-w-15 flex-col justify-between">
+            <div className="flex flex-col gap-px">
               <Button className="w-full" onClick={handleBrowseClick}>
                 Browse...
               </Button>
@@ -237,7 +237,7 @@ export function WallpaperTab({
               </Button>
             </div>
 
-            <div className="flex flex-col gap-0.5">
+            <div className="flex flex-col gap-px">
               <label className="text-(--button-text)" htmlFor="wallpaper-display">
                 Display:
               </label>
@@ -261,7 +261,7 @@ export function WallpaperTab({
               </Select>
             </div>
 
-            <div className="flex flex-col gap-0.5">
+            <div className="flex flex-col gap-px">
               <span className="text-(--button-text)">Desktop color:</span>
               <ColorPickerDialog
                 label="Desktop background"
@@ -274,7 +274,7 @@ export function WallpaperTab({
               />
             </div>
 
-            <div className="flex flex-col gap-0.5">
+            <div className="flex flex-col gap-px">
               <span className="text-(--button-text)">Icon label color:</span>
               <ColorPickerDialog
                 label="Icon label background"

@@ -1,8 +1,10 @@
 import type { ColorPickerCustomColor } from '../src/directory/system/display-properties/color-picker-dialog'
+import { Tab, TabList, Tabs } from '@murasaki-io/react98'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { ColorPickerDialog } from '../src/directory/system/display-properties/color-picker-dialog'
+import { WallpaperTab } from '../src/directory/system/display-properties/wallpaper-tab'
 import { ShellInputProvider } from '../src/shell/input/shell-input'
 import '../src/style.css'
 
@@ -99,9 +101,30 @@ describe('display properties color picker', () => {
 
     const trigger = screen.container.querySelector<HTMLButtonElement>(
       'button[aria-label="Pick desktop background color"]',
-    )
-    expect(trigger?.getBoundingClientRect().width).toBe(80)
-    expect(trigger?.getBoundingClientRect().height).toBe(20)
+    )!
+    const triggerRect = trigger.getBoundingClientRect()
+    const relativeRect = (element: Element): number[] => {
+      const rect = element.getBoundingClientRect()
+      return [
+        rect.left - triggerRect.left,
+        rect.top - triggerRect.top,
+        rect.width,
+        rect.height,
+      ].map(Math.round)
+    }
+    expect(triggerRect.width).toBe(81)
+    expect(triggerRect.height).toBe(21)
+    expect(getComputedStyle(trigger).padding).toBe('0px')
+
+    const colorSwatch = trigger.children[0] as HTMLElement
+    const divider = trigger.children[1] as HTMLElement
+    const dropdownArrow = trigger.children[2] as HTMLElement
+    expect(relativeRect(colorSwatch)).toEqual([3, 3, 63, 15])
+    expect(relativeRect(divider)).toEqual([68, 3, 2, 15])
+    expect(getComputedStyle(divider).borderLeftColor).toBe('rgb(128, 128, 128)')
+    expect(getComputedStyle(divider).borderRightColor).toBe('rgb(255, 255, 255)')
+    expect(relativeRect(dropdownArrow)).toEqual([72, 9, 5, 3])
+    expect(getComputedStyle(dropdownArrow).maskImage).toContain('/icons/scrolldown.png')
 
     const dialog = await openPicker(screen)
     const origin = dialog.getBoundingClientRect()
@@ -161,6 +184,118 @@ describe('display properties color picker', () => {
       readout('Blue'),
     ]).toEqual(['0', '128', '128'])
     expect((input('Hex') as HTMLInputElement).readOnly).toBe(true)
+  })
+
+  it('keeps the Color window beside its parent without opening off-screen', async () => {
+    await page.viewport(900, 600)
+    const screen = await renderPicker()
+    screen.container.dataset.windowFrame = ''
+    Object.assign(screen.container.style, {
+      height: '80px',
+      left: '650px',
+      position: 'fixed',
+      top: '80px',
+      width: '200px',
+    })
+
+    const dialog = await openPicker(screen)
+    const parent = screen.container.getBoundingClientRect()
+    const bounds = dialog.getBoundingClientRect()
+
+    expect(bounds.right).toBeLessThanOrEqual(parent.left)
+    expect(bounds.left).toBeGreaterThanOrEqual(0)
+    expect(bounds.top).toBeGreaterThanOrEqual(0)
+    expect(bounds.right).toBeLessThanOrEqual(900)
+    expect(bounds.bottom).toBeLessThanOrEqual(600)
+  })
+
+  it('presses the color button while its window is open', async () => {
+    const screen = await renderPicker()
+    const trigger = screen.container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Pick desktop background color"]',
+    )!
+    const raisedShadow = getComputedStyle(trigger).boxShadow
+
+    await openPicker(screen)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(getComputedStyle(trigger).boxShadow).not.toBe(raisedShadow)
+    expect(getComputedStyle(trigger.children[0]).translate).toBe('1px 1px')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await expect.poll(() => trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(getComputedStyle(trigger).boxShadow).toBe(raisedShadow)
+  })
+
+  it('shows one selected outline for duplicate basic and custom colors', async () => {
+    const screen = await renderPicker()
+    const dialog = await openPicker(screen)
+    const basicSwatches = [
+      ...dialog.querySelectorAll<HTMLElement>(
+        '[aria-label="Basic colors"] [data-slot="color-picker-swatch-item"]',
+      ),
+    ]
+    const customSwatches = [
+      ...dialog.querySelectorAll<HTMLElement>(
+        '[aria-label="Custom colors"] [data-slot="color-picker-swatch-item"]',
+      ),
+    ]
+
+    await userEvent.click(basicSwatches[17])
+    expect(dialog.querySelectorAll('[data-active-swatch="true"]')).toHaveLength(1)
+    expect(basicSwatches[17].getAttribute('data-active-swatch')).toBe('true')
+
+    await userEvent.click(basicSwatches[33])
+    expect(dialog.querySelectorAll('[data-active-swatch="true"]')).toHaveLength(1)
+    expect(basicSwatches[33].getAttribute('data-active-swatch')).toBe('true')
+
+    await userEvent.click(customSwatches[8])
+    expect(dialog.querySelectorAll('[data-active-swatch="true"]')).toHaveLength(1)
+    expect(customSwatches[8].getAttribute('data-active-swatch')).toBe('true')
+    expect(customSwatches[8].getBoundingClientRect().width).toBe(22)
+    expect(customSwatches[0].getBoundingClientRect().width).toBe(20)
+  })
+
+  it('fits the Wallpaper tab without a vertical scrollbar in a compact panel', async () => {
+    const screen = await render(
+      <ShellInputProvider rootElement={document.body}>
+        <Tabs defaultValue="wallpaper" className="flex h-[470px] w-[420px] min-h-0 flex-col">
+          <TabList>
+            <Tab value="wallpaper">Wallpaper</Tab>
+          </TabList>
+          <WallpaperTab
+            selectedWallpaper={{ id: 'none', mode: 'centered' }}
+            onSelectedWallpaperChange={vi.fn()}
+            selectedDesktopBgColor="#008080"
+            onDesktopBgColorChange={vi.fn()}
+            onDesktopBgColorInput={vi.fn()}
+            selectedIconLabelBgColor="#000080"
+            onIconLabelBgColorChange={vi.fn()}
+            onIconLabelBgColorInput={vi.fn()}
+            customWallpapers={[]}
+            onCustomWallpaperAdd={vi.fn()}
+          />
+        </Tabs>
+      </ShellInputProvider>,
+    )
+
+    const tabPanel = screen.container.querySelector<HTMLElement>('[role="tabpanel"]')!
+    const tabScrollArea = tabPanel.firstElementChild as HTMLElement
+    const tabViewport = tabScrollArea.querySelector<HTMLElement>(':scope > div > .overflow-auto')!
+    expect(tabViewport.scrollHeight).toBeLessThanOrEqual(tabViewport.clientHeight)
+    expect(tabScrollArea.querySelector(':scope > div > [data-murasaki-vbar]')).toBeNull()
+
+    const monitorPreview = tabPanel.querySelector<HTMLElement>('.flex.justify-center')!
+    const monitor = monitorPreview.firstElementChild!
+    const previewRect = monitorPreview.getBoundingClientRect()
+    const monitorRect = monitor.getBoundingClientRect()
+    expect(monitorRect.top - previewRect.top).toBeCloseTo(previewRect.width * 0.055, 1)
+
+    const iconColorTrigger = screen.container.querySelector<HTMLButtonElement>(
+      'button[aria-label="Pick icon label background color"]',
+    )!
+    const colorControlColumn = iconColorTrigger.closest<HTMLElement>('.h-42')!
+    expect(iconColorTrigger.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(colorControlColumn.getBoundingClientRect().bottom)
   })
 
   it('floats as a draggable window and ignores clicks outside of it', async () => {

@@ -76,13 +76,13 @@ const BASIC_COLOR_SWATCHES = BASIC_COLORS.map((color, index) => ({
 
 const WINDOW_WIDTH = 450
 const WINDOW_HEIGHT = 392
-// The Color window opens down and to the right of its parent window.
-const WINDOW_OFFSET = { left: 357, top: 51 }
+const WINDOW_GAP = 12
+const WINDOW_TOP_OFFSET = 51
 
 // Hue across, lightness up, at full saturation.
 const AREA_BACKGROUND = 'linear-gradient(to bottom, #fff 0%, rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0) 50%, #000 100%), linear-gradient(to right, #f00 0%, #ff0 16.667%, #0f0 33.333%, #0ff 50%, #00f 66.667%, #f0f 83.333%, #f00 100%)'
 
-const SWATCH_CLASS = 'h-[17px] w-5 bg-(--color-picker-color) p-0 shadow-(--shadow-border-field) outline-none data-selected:h-[19px] data-selected:w-[22px] data-selected:border data-selected:border-black data-selected:outline-1 data-selected:outline-dotted data-selected:outline-white data-selected:-outline-offset-3'
+const SWATCH_CLASS = 'h-[17px] w-5 bg-(--color-picker-color) p-0 shadow-(--shadow-border-field) outline-none data-[active-swatch=true]:h-[19px] data-[active-swatch=true]:w-[22px] data-[active-swatch=true]:border data-[active-swatch=true]:border-black data-[active-swatch=true]:outline-1 data-[active-swatch=true]:outline-dotted data-[active-swatch=true]:outline-white data-[active-swatch=true]:-outline-offset-3'
 const SWATCH_GRID_CLASS = 'ml-px mt-[3px] grid grid-cols-[repeat(8,16px)] auto-rows-[16px] gap-1.5'
 const SECTION_LABEL_CLASS = 'mb-1 block h-[13px] leading-[13px] whitespace-nowrap text-(--window-text)'
 
@@ -177,15 +177,40 @@ function getInitialPosition(trigger: HTMLElement, container: HTMLElement | null)
   const maxLeft = Math.max(0, width - WINDOW_WIDTH)
   const maxTop = Math.max(0, height - WINDOW_HEIGHT)
   const parent = trigger.closest<HTMLElement>('[data-window-frame]')?.getBoundingClientRect()
+  const leftOfParent = parent
+    ? parent.left - originLeft - WINDOW_WIDTH - WINDOW_GAP
+    : undefined
+  const rightOfParent = parent
+    ? parent.right - originLeft + WINDOW_GAP
+    : undefined
+  const centeredOnParent = parent
+    ? parent.left - originLeft + (parent.width - WINDOW_WIDTH) / 2
+    : maxLeft / 2
+  const preferredLeft = rightOfParent !== undefined && rightOfParent <= maxLeft
+    ? rightOfParent
+    : leftOfParent !== undefined && leftOfParent >= 0
+      ? leftOfParent
+      : centeredOnParent
 
   return {
-    left: Math.round(clamp(parent
-      ? parent.left - originLeft + WINDOW_OFFSET.left
-      : maxLeft / 2, 0, maxLeft)),
-    top: Math.round(clamp(parent
-      ? parent.top - originTop + WINDOW_OFFSET.top
-      : maxTop / 2, 0, maxTop)),
+    left: Math.round(clamp(preferredLeft, 0, maxLeft)),
+    top: Math.round(clamp(
+      parent
+        ? parent.top - originTop + WINDOW_TOP_OFFSET
+        : maxTop / 2,
+      0,
+      maxTop,
+    )),
   }
+}
+
+function getMatchingSwatchId(value: string, customColors: ColorPickerCustomColor[]): string | null {
+  const normalizedValue = value.toLowerCase()
+  const swatches = [
+    ...BASIC_COLOR_SWATCHES,
+    ...customColors,
+  ]
+  return swatches.find(swatch => swatch.color.toLowerCase() === normalizedValue)?.id ?? null
 }
 
 interface ColorFieldProps {
@@ -254,6 +279,7 @@ export function ColorPickerDialog({
   const [open, setOpen] = useState(false)
   const [color, setColor] = useState(value)
   const [position, setPosition] = useState({ left: 0, top: 0 })
+  const [activeSwatchId, setActiveSwatchId] = useState<string | null>(null)
   const originalColorRef = useRef(value)
   const nextCustomColorRef = useRef(0)
   const lastHueRef = useRef(getColorChannels(value)?.hue ?? 0)
@@ -275,9 +301,11 @@ export function ColorPickerDialog({
   }, [open, frameRef])
 
   function handleOpen(event: React.MouseEvent<HTMLButtonElement>): void {
+    host?.onActivate()
     originalColorRef.current = value
     lastHueRef.current = getColorChannels(value)?.hue ?? lastHueRef.current
     setColor(value)
+    setActiveSwatchId(getMatchingSwatchId(value, customColors))
     setPosition(getInitialPosition(event.currentTarget, host?.container ?? null))
     setOpen(true)
   }
@@ -290,8 +318,11 @@ export function ColorPickerDialog({
     const [nextHue, , nextLightness] = details.color.coords
     if (nextHue !== null)
       lastHueRef.current = nextHue
+    const usesColorArea = details.reason === 'track-press' || details.reason === 'drag' || details.reason === 'step-key'
+    if (usesColorArea)
+      setActiveSwatchId(null)
     // The area and slider only move hue and lightness, so they always land on a fully saturated color.
-    if (details.reason === 'track-press' || details.reason === 'drag' || details.reason === 'step-key')
+    if (usesColorArea)
       next = hslToHex(nextHue ?? lastHueRef.current, 100, nextLightness ?? 50)
     setColor(next)
     onValueInput(next)
@@ -335,13 +366,24 @@ export function ColorPickerDialog({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={`Pick ${label.toLowerCase()} color`}
-        className="flex h-5 w-20 cursor-pointer items-center border border-(--button-face) bg-(--button-face) p-0.5 shadow-(--shadow-raised)"
+        className="relative h-[21px] w-[81px] cursor-pointer border-none bg-(--button-face) p-0 shadow-(--shadow-raised) active:shadow-(--shadow-sunken) aria-expanded:shadow-(--shadow-sunken) active:*:translate-x-px active:*:translate-y-px aria-expanded:*:translate-x-px aria-expanded:*:translate-y-px"
         onClick={handleOpen}
       >
-        <ColorPickerSwatch className="h-full min-w-0 flex-1 border border-(--button-dk-shadow) bg-(--color-picker-color)" />
-        <span className="flex h-full w-4 shrink-0 items-center justify-center border-l border-(--button-shadow) shadow-[inset_1px_0_0_var(--button-hilight)]">
-          <span className="h-0 w-0 border-x-[4px] border-t-[5px] border-x-transparent border-t-(--button-text)" />
-        </span>
+        <ColorPickerSwatch className="pointer-events-none absolute inset-y-[3px] left-[3px] right-[15px] border border-(--window-frame) bg-(--color-picker-color)" />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-[3px] right-[11px] w-[2px] border-l border-l-(--button-shadow) border-r border-r-(--button-hilight)"
+        />
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute right-1 top-[9px] h-[3px] w-[5px] bg-(--button-text)"
+          style={{
+            maskImage: `url("${assetPath('/icons/scrolldown.png')}")`,
+            maskRepeat: 'no-repeat',
+            WebkitMaskImage: `url("${assetPath('/icons/scrolldown.png')}")`,
+            WebkitMaskRepeat: 'no-repeat',
+          }}
+        />
       </button>
 
       {open && (
@@ -385,8 +427,15 @@ export function ColorPickerDialog({
                           <ColorPickerSwatchItem
                             key={id}
                             className={SWATCH_CLASS}
+                            data-active-swatch={
+                              activeSwatchId === id && basicColor.toLowerCase() === color.toLowerCase()
+                                ? 'true'
+                                : undefined
+                            }
                             title={basicColor}
                             value={basicColor}
+                            onFocus={() => setActiveSwatchId(id)}
+                            onClick={() => setActiveSwatchId(id)}
                           />
                         ))}
                       </ColorPickerSwatches>
@@ -399,8 +448,15 @@ export function ColorPickerDialog({
                           <ColorPickerSwatchItem
                             key={customColor.id}
                             className={SWATCH_CLASS}
+                            data-active-swatch={
+                              activeSwatchId === customColor.id && customColor.color.toLowerCase() === color.toLowerCase()
+                                ? 'true'
+                                : undefined
+                            }
                             title={customColor.color}
                             value={customColor.color}
+                            onFocus={() => setActiveSwatchId(customColor.id)}
+                            onClick={() => setActiveSwatchId(customColor.id)}
                           />
                         ))}
                       </ColorPickerSwatches>

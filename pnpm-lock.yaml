@@ -416,12 +416,6 @@ importers:
       '@murasaki-io/react98':
         specifier: workspace:*
         version: link:../ui
-      '@ui-sdk/core':
-        specifier: 'catalog:'
-        version: 0.1.0-beta.20
-      '@ui-sdk/react':
-        specifier: 'catalog:'
-        version: 0.1.0-beta.20(@types/react@19.2.17)(@ui-sdk/core@0.1.0-beta.20)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@vercel/analytics':
         specifier: 'catalog:'
         version: 2.0.1(next@16.2.11(@babel/core@7.29.7)(babel-plugin-react-compiler@1.0.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)
@@ -489,6 +483,12 @@ importers:
 
   packages/ui:
     dependencies:
+      '@ui-sdk/core':
+        specifier: 'catalog:'
+        version: 0.1.0-beta.20
+      '@ui-sdk/react':
+        specifier: 'catalog:'
+        version: 0.1.0-beta.20(@types/react@19.2.17)(@ui-sdk/core@0.1.0-beta.20)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1

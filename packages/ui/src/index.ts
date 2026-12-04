@@ -8,6 +8,30 @@ export type { ButtonProps } from './components/button/button'
 export { Checkbox } from './components/checkbox/checkbox'
 export type { CheckboxProps } from './components/checkbox/checkbox'
 
+// ColorPicker
+export {
+  ColorPicker,
+  ColorPickerArea,
+  ColorPickerAreaThumb,
+  ColorPickerInput,
+  ColorPickerSlider,
+  ColorPickerSliderThumb,
+  ColorPickerSwatch,
+  ColorPickerSwatches,
+  ColorPickerSwatchItem,
+} from './components/color-picker/color-picker'
+export type {
+  ColorPickerAreaProps,
+  ColorPickerAreaThumbProps,
+  ColorPickerInputProps,
+  ColorPickerProps,
+  ColorPickerSliderProps,
+  ColorPickerSliderThumbProps,
+  ColorPickerSwatchesProps,
+  ColorPickerSwatchItemProps,
+  ColorPickerSwatchProps,
+} from './components/color-picker/color-picker'
+
 // ContextMenu
 export {
   ContextMenu,

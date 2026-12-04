@@ -2,6 +2,7 @@ export default {
   'index': 'Overview',
   'button': 'Button',
   'checkbox': 'Checkbox',
+  'color-picker': 'ColorPicker',
   'context-menu': 'ContextMenu',
   'divider': 'Divider',
   'select': 'Select',

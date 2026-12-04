@@ -25,6 +25,7 @@ export default defineConfig({
     },
     rolldownOptions: {
       external: [
+        /^@ui-sdk\//,
         'react',
         'react-dom',
         'react/jsx-runtime',

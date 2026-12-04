@@ -1,5 +1,13 @@
 import {
   Button,
+  ColorPicker,
+  ColorPickerArea,
+  ColorPickerAreaThumb,
+  ColorPickerSlider,
+  ColorPickerSliderThumb,
+  ColorPickerSwatch,
+  ColorPickerSwatches,
+  ColorPickerSwatchItem,
   TextBox,
   Window,
   WindowButtons,
@@ -10,16 +18,6 @@ import {
   WindowTitle,
   WindowTitleBar,
 } from '@murasaki-io/react98'
-import {
-  ColorPicker,
-  ColorPickerArea,
-  ColorPickerAreaThumb,
-  ColorPickerSlider,
-  ColorPickerSliderThumb,
-  ColorPickerSwatch,
-  ColorPickerSwatches,
-  ColorPickerSwatchItem,
-} from '@ui-sdk/react/color-picker'
 import { useEffect, useId, useRef, useState } from 'react'
 import { assetPath } from '../../../lib/asset-path'
 import { ICON } from '../../../lib/icons'
@@ -82,7 +80,7 @@ const WINDOW_TOP_OFFSET = 51
 // Hue across, lightness up, at full saturation.
 const AREA_BACKGROUND = 'linear-gradient(to bottom, #fff 0%, rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0) 50%, #000 100%), linear-gradient(to right, #f00 0%, #ff0 16.667%, #0f0 33.333%, #0ff 50%, #00f 66.667%, #f0f 83.333%, #f00 100%)'
 
-const SWATCH_CLASS = 'h-[17px] w-5 bg-(--color-picker-color) p-0 shadow-(--shadow-border-field) outline-none data-[active-swatch=true]:h-[19px] data-[active-swatch=true]:w-[22px] data-[active-swatch=true]:border data-[active-swatch=true]:border-black data-[active-swatch=true]:outline-1 data-[active-swatch=true]:outline-dotted data-[active-swatch=true]:outline-white data-[active-swatch=true]:-outline-offset-3'
+const SWATCH_CLASS = 'h-[17px] w-5 bg-(--color-picker-color) p-0 shadow-(--shadow-border-field) outline-none data-selected:ring-0 data-[active-swatch=true]:h-[19px] data-[active-swatch=true]:w-[22px] data-[active-swatch=true]:border data-[active-swatch=true]:border-black data-[active-swatch=true]:outline-1 data-[active-swatch=true]:outline-dotted data-[active-swatch=true]:outline-white data-[active-swatch=true]:-outline-offset-3'
 const SWATCH_GRID_CLASS = 'ml-px mt-[3px] grid grid-cols-[repeat(8,16px)] auto-rows-[16px] gap-1.5'
 const SECTION_LABEL_CLASS = 'mb-1 block h-[13px] leading-[13px] whitespace-nowrap text-(--window-text)'
 
@@ -238,15 +236,6 @@ function ColorField({ label, value }: ColorFieldProps): React.ReactElement {
   )
 }
 
-function Crosshair(): React.ReactElement {
-  return (
-    <svg aria-hidden="true" className="block" height="9" shapeRendering="crispEdges" viewBox="0 0 9 9" width="9">
-      <path d="M3 0h3v3h3v3H6v3H3V6H0V3h3z" fill="#fff" />
-      <path d="M4 1h1v3h3v1H5v3H4V5H1V4h3z" fill="#000" />
-    </svg>
-  )
-}
-
 function SliderArrow(): React.ReactElement {
   return (
     <svg aria-hidden="true" className="block" height="8" shapeRendering="crispEdges" viewBox="0 0 8 8" width="8">
@@ -369,7 +358,7 @@ export function ColorPickerDialog({
         className="relative h-[21px] w-[81px] cursor-pointer border-none bg-(--button-face) p-0 shadow-(--shadow-raised) active:shadow-(--shadow-sunken) aria-expanded:shadow-(--shadow-sunken) active:*:translate-x-px active:*:translate-y-px aria-expanded:*:translate-x-px aria-expanded:*:translate-y-px"
         onClick={handleOpen}
       >
-        <ColorPickerSwatch className="pointer-events-none absolute inset-y-[3px] left-[3px] right-[15px] border border-(--window-frame) bg-(--color-picker-color)" />
+        <ColorPickerSwatch className="pointer-events-none absolute inset-y-[3px] left-[3px] right-[15px] h-auto w-auto border border-(--window-frame) bg-(--color-picker-color) shadow-none" />
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-[3px] right-[11px] w-[2px] border-l border-l-(--button-shadow) border-r border-r-(--button-hilight)"
@@ -486,9 +475,7 @@ export function ColorPickerDialog({
                         x="hue"
                         y="lightness"
                       >
-                        <ColorPickerAreaThumb className="absolute flex size-[9px] items-center justify-center bg-transparent outline-none [translate:-50%_-50%]">
-                          <Crosshair />
-                        </ColorPickerAreaThumb>
+                        <ColorPickerAreaThumb />
                       </ColorPickerArea>
                       <ColorPickerSlider
                         channel="lightness"
@@ -496,7 +483,7 @@ export function ColorPickerDialog({
                         orientation="vertical"
                         style={{ background: `linear-gradient(to bottom, #fff, ${hslToHex(hue, 100, 50)}, #000)` }}
                       >
-                        <ColorPickerSliderThumb className="absolute left-[12px] flex size-2 items-center justify-center bg-transparent outline-none [translate:0_-50%]">
+                        <ColorPickerSliderThumb className="absolute flex size-2 items-center justify-center border-none bg-transparent outline-none data-[orientation=vertical]:left-[12px] data-[orientation=vertical]:[translate:0_-50%]">
                           <SliderArrow />
                         </ColorPickerSliderThumb>
                       </ColorPickerSlider>

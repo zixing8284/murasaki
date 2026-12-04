@@ -1,0 +1,36 @@
+import { ColorPickerBasicDemo } from './color-picker/color-picker-basic'
+
+# ColorPicker
+
+Compose a color picker from reusable Windows 98 styled parts. The picker uses UI SDK's color behaviors for pointer and keyboard interaction.
+
+<ComponentExample name="color-picker-basic" title="Color picker">
+  <ColorPickerBasicDemo />
+</ComponentExample>
+
+## Composition
+
+```tsx
+<ColorPicker aria-label="Color" defaultValue="#008080" format="hex">
+  <ColorPickerArea>
+    <ColorPickerAreaThumb />
+  </ColorPickerArea>
+  <ColorPickerSlider channel="hue">
+    <ColorPickerSliderThumb />
+  </ColorPickerSlider>
+  <ColorPickerSwatch />
+  <ColorPickerInput aria-label="Color value" />
+  <ColorPickerSwatches aria-label="Presets">
+    <ColorPickerSwatchItem value="#008080" />
+    <ColorPickerSwatchItem value="#000080" />
+  </ColorPickerSwatches>
+</ColorPicker>
+```
+
+Each part is optional. `ColorPicker` renders a group and supports `value` / `onValueChange` for controlled use, or `defaultValue` for uncontrolled use. `name` adds a form input. `disabled` and `readOnly` apply to all parts. `space` and `format` control color channels and output; the default space is HSV.
+
+`ColorPickerArea` accepts `x` and `y` channels, and `ColorPickerSlider` accepts a `channel` and an optional orientation (`horizontal` or `vertical`). The supplied gradient backgrounds cover the default HSV and HSL area channels. A different area channel pair may need a custom background.
+
+## Accessibility
+
+Give the picker and its input accessible names. Area and slider thumbs support arrow-key adjustment; preset swatches use listbox keyboard navigation. Window presentation and confirmation are the consumer's responsibility.

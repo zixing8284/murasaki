@@ -49,6 +49,8 @@ When changing docs only (no UI changes), run `pnpm docs:build`, `pnpm docs:embed
 
 ## Design Priorities
 
+**Windows 98 fidelity** — For classic UI behavior or visual changes, use the `windows-98-fidelity` skill and `docs/design/README.md`; distinguish verified Windows 98 behavior from later guidance and project-specific approximations.
+
 **Component autonomy** — Keep state and behavior as close as possible to the component that owns them. Avoid prop-drilling data through layers that do not use it.
 
 **Proactive optimization review** — Do not stop at functional correctness. Before finishing a UI change, check for unnecessary network activity, repeated asset loads, avoidable re-renders, redundant state/effect synchronization, and hot-path resource churn.

@@ -27,6 +27,7 @@ import { isCustomWallpaperId } from '../lib/wallpaper-storage'
 import { getWallpaperEntry } from '../lib/wallpapers'
 import { CrtOverlay } from './crt-overlay'
 import { Desktop } from './desktop/desktop'
+import { getDesktopIconLabelColors } from './desktop/desktop-icon-colors'
 import { ShellInputProvider } from './input/shell-input'
 import { ShaderGlass } from './shader-glass'
 import { StartMenu } from './start-menu/start-menu'
@@ -210,6 +211,7 @@ export function Shell(): React.ReactElement {
   const isCustom = isCustomWallpaperId(wallpaperSettings.id)
   const wallpaperSrc = isCustom ? customWallpaperUrl : wallpaperEntry?.src
   const isNoneWallpaper = wallpaperSettings.id === 'none'
+  const iconLabelColors = getDesktopIconLabelColors(desktopBgColor, iconLabelBgColor, !isNoneWallpaper)
   // Note: avoid `background-attachment: fixed` (`bg-fixed`). A viewport-fixed
   // background cannot be promoted to its own compositor layer, so the browser
   // must repaint the full-viewport wallpaper on every frame — this is the main
@@ -236,7 +238,8 @@ export function Shell(): React.ReactElement {
           ? wallpaperSrc
           : assetPath(wallpaperSrc)})` }
       : {}),
-    '--desktop-icon-label-bg': isNoneWallpaper ? 'transparent' : iconLabelBgColor,
+    '--desktop-icon-label-bg': iconLabelColors.background,
+    '--desktop-icon-label-text': iconLabelColors.text,
   } as CSSProperties
 
   // Monitor sizing — the monitor always fits the viewport (no manual scale):

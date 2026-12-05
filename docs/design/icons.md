@@ -26,10 +26,17 @@ press is actually on the glyph or label. See
 - Long labels **truncate** with an ellipsis when the tile is not selected.
 - The **selected** tile shows the **full** label (it wraps to as many lines as
   needed) so the name is readable while active.
-- The unselected label colour is **inherited** from the surface
-  (`--desktop-text` on the desktop, `--window-text` in a window); the selected
-  label uses the highlight (`--hilight` / `--hilight-text`) with a dotted focus
-  ring, matching classic Explorer selection.
+- Desktop unselected labels use white or black text, whichever contrasts better
+  with their background: the desktop color with no wallpaper, or the configurable
+  label background color with wallpaper. The label background is transparent
+  without wallpaper. Explorer labels continue to inherit `--window-text`.
+- Selected labels use the theme's `--hilight` / `--hilight-text`, with a dotted
+  focus ring. The standard Windows theme uses navy and white; other themes can
+  choose other colors.
+- [Windows chooses black or white based on the desktop color](https://devblogs.microsoft.com/oldnewthing/20040526-00/?p=39173).
+  The independent wallpaper label background is a playground extension, so its
+  text instead contrasts with that background. The WCAG contrast calculation is
+  an approximation, not a verified Windows 98 brightness threshold.
 
 ## Icon
 

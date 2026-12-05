@@ -79,7 +79,7 @@ export function DesktopIcon({
           role="button"
           tabIndex={0}
           aria-label={label}
-          className="relative cursor-pointer select-none touch-none pointer-events-none text-(--desktop-text)"
+          className="relative cursor-pointer select-none touch-none pointer-events-none text-(--desktop-icon-label-text)"
           style={{
             ...(col !== undefined && { gridColumnStart: col }),
             ...(row !== undefined && { gridRowStart: row }),
@@ -109,7 +109,13 @@ export function DesktopIcon({
             }
           }}
         >
-          <IconTile icon={icon} label={label} selected={selected} className={dragging ? 'opacity-40' : undefined} />
+          <IconTile
+            icon={icon}
+            label={label}
+            selected={selected}
+            labelBackgroundColor="var(--desktop-icon-label-bg)"
+            className={dragging ? 'opacity-40' : undefined}
+          />
           {dragging && dragOffset && (
             <div
               className="absolute inset-0 pointer-events-none"
@@ -118,7 +124,12 @@ export function DesktopIcon({
                 zIndex: 10,
               }}
             >
-              <IconTile icon={icon} label={label} selected={selected} />
+              <IconTile
+                icon={icon}
+                label={label}
+                selected={selected}
+                labelBackgroundColor="var(--desktop-icon-label-bg)"
+              />
             </div>
           )}
         </div>

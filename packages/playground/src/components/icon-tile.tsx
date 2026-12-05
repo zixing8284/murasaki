@@ -13,7 +13,7 @@ import type { ReactNode } from 'react'
  *   ring, matching classic Explorer selection.
  *
  * The unselected label colour is inherited, so the caller sets it for its
- * surface (`--desktop-text` on the desktop, `--window-text` in a window).
+ * surface (the desktop's contrast color or `--window-text` in a window).
  */
 
 const LABEL_MAX_CHARS = 20
@@ -39,11 +39,21 @@ export interface IconTileProps {
   variant?: 'tile' | 'row'
   /** Replaces the label text (e.g. an inline rename input). */
   labelSlot?: ReactNode
+  /** Background color for an unselected label (used by desktop icons). */
+  labelBackgroundColor?: string
   /** Extra classes on the tile container (e.g. drag opacity). */
   className?: string
 }
 
-export function IconTile({ icon, label, selected, variant = 'tile', labelSlot, className }: IconTileProps): React.ReactElement {
+export function IconTile({
+  icon,
+  label,
+  selected,
+  variant = 'tile',
+  labelSlot,
+  labelBackgroundColor,
+  className,
+}: IconTileProps): React.ReactElement {
   const tile = variant === 'tile'
   const container = tile
     ? 'flex w-full flex-col items-center gap-0.5'
@@ -73,6 +83,9 @@ export function IconTile({ icon, label, selected, variant = 'tile', labelSlot, c
         : (
             <span
               className={`pointer-events-auto my-px px-0.5 py-px ${labelLayout} ${labelState}`}
+              style={{
+                backgroundColor: selected ? undefined : labelBackgroundColor,
+              }}
               title={label}
             >
               {truncateLabel(label, selected)}

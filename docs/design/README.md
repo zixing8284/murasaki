@@ -8,6 +8,9 @@ an ADR, this index links to it instead of duplicating it.
 Keep these pages short and rule-focused. Prefer a stable principle over an
 example that will drift.
 
+For source selection, historical evidence, and interaction verification, see
+the [Windows 98 fidelity skill](../../.github/skills/windows-98-fidelity/SKILL.md).
+
 ## Map
 
 | Component / surface | Rules |

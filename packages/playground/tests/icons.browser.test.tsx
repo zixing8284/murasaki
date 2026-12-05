@@ -3,10 +3,12 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
+import { IconTile } from '../src/components/icon-tile'
 import { DEFAULT_ICON } from '../src/contexts/process/directory'
 import { FileGrid } from '../src/directory/apps/my-documents/file-grid'
 import { getAllIconPaths, getLargeIconPath, ICON } from '../src/lib/icons'
 import { EXPLORER_TOOLBAR_ICONS } from '../src/lib/playground-assets'
+import { getDesktopIconLabelColors } from '../src/shell/desktop/desktop-icon-colors'
 import '../src/style.css'
 
 function node(name: string, icon: string): VfsNode {
@@ -50,6 +52,60 @@ function AlignmentHarness(): React.ReactElement {
 }
 
 describe('playground icon assets', () => {
+  it('chooses label text from the visible desktop label background', () => {
+    expect(getDesktopIconLabelColors('#ffffff', '#000000', false))
+      .toEqual({ background: 'transparent', text: '#000000' })
+    expect(getDesktopIconLabelColors('#008080', '#ffffff', false))
+      .toEqual({ background: 'transparent', text: '#ffffff' })
+    expect(getDesktopIconLabelColors('#000000', '#ffffff', true))
+      .toEqual({ background: '#ffffff', text: '#000000' })
+    expect(getDesktopIconLabelColors('#ffffff', '#000080', true))
+      .toEqual({ background: '#000080', text: '#ffffff' })
+    expect(getDesktopIconLabelColors('#000000', '#ffff00', true).text).toBe('#000000')
+  })
+
+  it('uses the desktop label colors only when unselected and preserves theme highlights', async () => {
+    const screen = await render(
+      <div style={{
+        'color': '#000',
+        '--desktop-icon-label-bg': '#fff',
+        '--hilight': '#804000',
+        '--hilight-text': '#abcdef',
+      } as React.CSSProperties}
+      >
+        <IconTile
+          icon={<span aria-hidden="true">icon</span>}
+          label="Desktop item"
+          selected={false}
+          labelBackgroundColor="var(--desktop-icon-label-bg)"
+        />
+        <IconTile
+          icon={<span aria-hidden="true">icon</span>}
+          label="Selected item"
+          selected
+          labelBackgroundColor="var(--desktop-icon-label-bg)"
+        />
+      </div>,
+    )
+    const [unselectedLabel, selectedLabel] = screen.container.querySelectorAll<HTMLElement>('[title]')
+    expect(unselectedLabel?.style.backgroundColor).toBe('var(--desktop-icon-label-bg)')
+    expect(getComputedStyle(unselectedLabel!).backgroundColor).toBe('rgb(255, 255, 255)')
+    expect(getComputedStyle(unselectedLabel!).color).toBe('rgb(0, 0, 0)')
+    expect(getComputedStyle(selectedLabel!).backgroundColor).toBe('rgb(128, 64, 0)')
+    expect(getComputedStyle(selectedLabel!).color).toBe('rgb(171, 205, 239)')
+  })
+
+  it('does not apply desktop label colors to Explorer icons', async () => {
+    const screen = await render(
+      <div style={{ 'color': '#123456', '--desktop-icon-label-bg': '#ffffff' } as React.CSSProperties}>
+        <IconTile icon={<span aria-hidden="true">icon</span>} label="Explorer item" selected={false} />
+      </div>,
+    )
+    const label = screen.getByTitle('Explorer item').element()
+    expect(getComputedStyle(label).color).toBe('rgb(18, 52, 86)')
+    expect(getComputedStyle(label).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  })
+
   it('keeps icons and label tops aligned when a selected long filename wraps', async () => {
     const screen = await render(<AlignmentHarness />)
     const items = Array.from(screen.container.querySelectorAll<HTMLElement>('[data-fs-path]'))

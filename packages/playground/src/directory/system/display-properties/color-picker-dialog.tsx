@@ -66,7 +66,8 @@ const BASIC_COLOR_SWATCHES = BASIC_COLORS.map((color, index) => ({
 
 const WINDOW_WIDTH = 450
 const WINDOW_HEIGHT = 392
-const WINDOW_PLACEMENT = { gap: 12, top: 51 }
+// The Color window opens down and to the right of its parent window.
+const WINDOW_OFFSET = { left: 357, top: 51 }
 
 // Hue across, lightness up, at full saturation.
 const AREA_BACKGROUND = 'linear-gradient(to bottom, #fff 0%, rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0) 50%, #000 100%), linear-gradient(to right, #f00 0%, #ff0 16.667%, #0f0 33.333%, #0ff 50%, #00f 66.667%, #f0f 83.333%, #f00 100%)'
@@ -310,7 +311,7 @@ export function ColorPickerDialog({
           icon={<img alt="" className="size-4 shrink-0" draggable={false} src={assetPath(ICON.paint.sm)} />}
           width={WINDOW_WIDTH}
           height={WINDOW_HEIGHT}
-          placement={WINDOW_PLACEMENT}
+          offset={WINDOW_OFFSET}
           contentClassName="overflow-auto pl-[5px] pt-[7px]"
           onClose={handleCancel}
         >

@@ -19,11 +19,8 @@ export interface ModalWindowProps {
   icon?: ReactNode
   width: number
   height: number
-  /**
-   * Open beside the owner (right, else left, else centered over it), `gap` away and
-   * `top` below its top edge. Centered on the desktop when omitted.
-   */
-  placement?: { gap: number, top: number }
+  /** Where to open relative to the owner window's top-left; centered on the desktop when omitted. */
+  offset?: { left: number, top: number }
   contentClassName?: string
   onClose: () => void
   children: ReactNode
@@ -43,7 +40,7 @@ export function ModalWindow({
   icon,
   width,
   height,
-  placement,
+  offset,
   contentClassName,
   onClose,
   children,
@@ -76,23 +73,14 @@ export function ModalWindow({
     const areaHeight = container?.clientHeight ?? document.documentElement.clientHeight
     const maxLeft = Math.max(0, areaWidth - Math.min(width, areaWidth))
     const maxTop = Math.max(0, areaHeight - Math.min(height, areaHeight))
-    const owner = placement
+    const owner = offset
       ? host?.getOwnerFrame()?.getBoundingClientRect()
       : undefined
     let left = maxLeft / 2
     let top = maxTop / 2
-    if (owner && bounds && placement) {
-      const ownerLeft = (owner.left - bounds.left) / scale
-      const ownerRight = (owner.right - bounds.left) / scale
-      const ownerWidth = ownerRight - ownerLeft
-      const right = ownerRight + placement.gap
-      const before = ownerLeft - width - placement.gap
-      left = right <= maxLeft
-        ? right
-        : before >= 0
-          ? before
-          : ownerLeft + (ownerWidth - width) / 2
-      top = (owner.top - bounds.top) / scale + placement.top
+    if (owner && bounds && offset) {
+      left = (owner.left - bounds.left) / scale + offset.left
+      top = (owner.top - bounds.top) / scale + offset.top
     }
     frame.style.left = `${Math.round(Math.min(maxLeft, Math.max(0, left)))}px`
     frame.style.top = `${Math.round(Math.min(maxTop, Math.max(0, top)))}px`
@@ -102,7 +90,7 @@ export function ModalWindow({
     frameRef,
     height,
     host,
-    placement,
+    offset,
     width,
   ])
 

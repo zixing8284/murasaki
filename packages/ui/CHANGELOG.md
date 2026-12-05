@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.1
+
+### Patch Changes
+
+- 6cc43db: Use canonical Tailwind v4 spacing classes instead of equivalent arbitrary pixel values. No visual change.
+
 ## 0.11.0
 
 ### Minor Changes

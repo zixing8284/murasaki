@@ -21,7 +21,7 @@ type StyledProps<T extends React.ElementType> = Omit<React.ComponentProps<T>, 'c
 
 export type ColorPickerAreaProps = StyledProps<typeof Area>
 export function ColorPickerArea({ className, ...props }: ColorPickerAreaProps): React.ReactElement {
-  return <Area className={cn('relative size-[180px] cursor-crosshair border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight) [background:var(--color-area-background)]', className)} {...props} />
+  return <Area className={cn('relative size-45 cursor-crosshair border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight) [background:var(--color-area-background)]', className)} {...props} />
 }
 
 export type ColorPickerAreaThumbProps = StyledProps<typeof AreaThumb>
@@ -40,7 +40,7 @@ export function ColorPickerAreaThumb({ children, className, ...props }: ColorPic
 
 export type ColorPickerSliderProps = StyledProps<typeof Slider>
 export function ColorPickerSlider({ className, ...props }: ColorPickerSliderProps): React.ReactElement {
-  return <Slider className={cn('relative h-[14px] w-[180px] border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight) [background:var(--color-slider-background)] data-[orientation=vertical]:h-[180px] data-[orientation=vertical]:w-[14px]', className)} {...props} />
+  return <Slider className={cn('relative h-3.5 w-45 border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight) [background:var(--color-slider-background)] data-[orientation=vertical]:h-45 data-[orientation=vertical]:w-3.5', className)} {...props} />
 }
 
 export type ColorPickerSliderThumbProps = StyledProps<typeof SliderThumb>
@@ -59,7 +59,7 @@ export function ColorPickerInput({ className, ...props }: ColorPickerInputProps)
 
 export type ColorPickerSwatchProps = StyledProps<typeof Swatch>
 export function ColorPickerSwatch({ className, ...props }: ColorPickerSwatchProps): React.ReactElement {
-  return <Swatch className={cn('h-10 w-[50px] bg-(--color-picker-color) shadow-(--shadow-status-field)', className)} {...props} />
+  return <Swatch className={cn('h-10 w-12.5 bg-(--color-picker-color) shadow-(--shadow-status-field)', className)} {...props} />
 }
 
 export type ColorPickerSwatchesProps = StyledProps<typeof Swatches>

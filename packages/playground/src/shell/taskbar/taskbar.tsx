@@ -49,14 +49,14 @@ export function Taskbar({ startButtonRef, showStartMenu, onStartMenuToggle, onSh
   ]
 
   return (
-    <TaskbarRoot className={`mt-auto ${isMobile ? 'h-[34px] min-h-[34px] shrink-0 gap-1 px-1' : ''}`}>
+    <TaskbarRoot className={`mt-auto ${isMobile ? 'h-8.5 min-h-8.5 shrink-0 gap-1 px-1' : ''}`}>
       {/* Start Button */}
       <div>
         <Button
           ref={startButtonRef}
           active={showStartMenu}
           onClick={onStartMenuToggle}
-          className={isMobile ? 'h-7 min-h-7 min-w-[46px] px-2 text-[11px]' : ''}
+          className={isMobile ? 'h-7 min-h-7 min-w-11.5 px-2 text-[11px]' : ''}
         >
           {isMobile ? 'Start' : 'Hello'}
         </Button>

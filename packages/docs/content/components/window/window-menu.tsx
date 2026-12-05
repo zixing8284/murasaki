@@ -26,7 +26,7 @@ export function WindowMenuDemo(): React.ReactElement {
   const [status, setStatus] = useState('Ready')
 
   return (
-    <div className="relative h-64 w-[384px]">
+    <div className="relative h-64 w-96">
       <Window positioning="absolute" maximizable={false}>
         <WindowFrame className="inset-0 min-h-0">
           <WindowTitleBar>

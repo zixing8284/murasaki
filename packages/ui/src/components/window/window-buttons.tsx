@@ -74,7 +74,7 @@ export function WindowMinimizeButton({
       type="button"
       {...props}
     >
-      <MinimizeIcon className="absolute bottom-[3px] left-[4px]" />
+      <MinimizeIcon className="absolute bottom-[3px] left-1" />
     </button>
   )
 }

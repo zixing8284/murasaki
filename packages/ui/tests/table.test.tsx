@@ -81,7 +81,7 @@ describe('table', () => {
 
   it('keeps the header sticky inside the framed scroll viewport', async () => {
     const screen = await render(
-      <Table containerClassName="h-[80px] w-[120px]">
+      <Table containerClassName="h-20 w-30">
         <TableHeader>
           <TableRow>
             <TableHead data-testid="head">Header</TableHead>

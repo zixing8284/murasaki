@@ -186,7 +186,7 @@ describe('display properties color picker', () => {
     expect((input('Hex') as HTMLInputElement).readOnly).toBe(true)
   })
 
-  it('keeps the Color window beside its parent without opening off-screen', async () => {
+  it('keeps the Color window inside the desktop when its parent is near the edge', async () => {
     await page.viewport(900, 600)
     const screen = await renderPicker()
     screen.container.dataset.windowFrame = ''
@@ -199,10 +199,8 @@ describe('display properties color picker', () => {
     })
 
     const dialog = await openPicker(screen)
-    const parent = screen.container.getBoundingClientRect()
     const bounds = dialog.getBoundingClientRect()
 
-    expect(bounds.right).toBeLessThanOrEqual(parent.left)
     expect(bounds.left).toBeGreaterThanOrEqual(0)
     expect(bounds.top).toBeGreaterThanOrEqual(0)
     expect(bounds.right).toBeLessThanOrEqual(900)
@@ -258,7 +256,7 @@ describe('display properties color picker', () => {
   it('fits the Wallpaper tab without a vertical scrollbar in a compact panel', async () => {
     const screen = await render(
       <ShellInputProvider rootElement={document.body}>
-        <Tabs defaultValue="wallpaper" className="flex h-[470px] w-[420px] min-h-0 flex-col">
+        <Tabs defaultValue="wallpaper" className="flex h-117.5 w-105 min-h-0 flex-col">
           <TabList>
             <Tab value="wallpaper">Wallpaper</Tab>
           </TabList>

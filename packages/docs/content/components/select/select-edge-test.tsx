@@ -19,7 +19,7 @@ const OPTIONS = [
 function SelectSlot({ id }: { id: string, label: string }): React.ReactElement {
   return (
     <Select name={`select-${id}`} defaultValue="alpha">
-      <SelectTrigger className="w-[140px]">
+      <SelectTrigger className="w-35">
         <SelectValue />
       </SelectTrigger>
       <SelectContent maxHeight={160}>

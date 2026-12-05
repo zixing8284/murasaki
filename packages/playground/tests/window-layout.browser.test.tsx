@@ -58,7 +58,7 @@ describe('window layout', () => {
     const screen = await render(
       <BaseWindow windowId="test" defaultSize={{ width: 320, height: 240 }}>
         <ScrollArea className="size-full p-0">
-          <div className="h-[600px] w-[600px]" />
+          <div className="h-150 w-150" />
         </ScrollArea>
       </BaseWindow>,
     )

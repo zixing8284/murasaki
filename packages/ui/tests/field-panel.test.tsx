@@ -78,8 +78,8 @@ describe('field-panel', () => {
 
   it('keeps scrolling content and scrollbars inside the sunken frame', async () => {
     const screen = await render(
-      <FieldPanel data-testid="panel" variant="sunken" className="h-[100px] w-[200px]">
-        <div className="h-[300px] w-[400px] bg-red-500" />
+      <FieldPanel data-testid="panel" variant="sunken" className="h-25 w-50">
+        <div className="h-75 w-100 bg-red-500" />
       </FieldPanel>,
     )
     const root = screen.getByTestId('panel').element()

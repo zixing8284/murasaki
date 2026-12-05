@@ -247,7 +247,7 @@ function Guestbook(): ReactElement {
                         U
                         <span
                           aria-hidden="true"
-                          className="absolute bottom-0 left-1/2 h-px w-[6px] -translate-x-1/2 bg-(--button-text)"
+                          className="absolute bottom-0 left-1/2 h-px w-1.5 -translate-x-1/2 bg-(--button-text)"
                           data-underline-rule=""
                           style={{ marginLeft: -1 }}
                         />

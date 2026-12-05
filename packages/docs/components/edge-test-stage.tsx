@@ -39,7 +39,7 @@ export function EdgeTestStage({
   return (
     <div
       ref={containerRef}
-      className="relative w-full max-w-[680px] overflow-visible bg-(--window) shadow-(--shadow-border-field)"
+      className="relative w-full max-w-170 overflow-visible bg-(--window) shadow-(--shadow-border-field)"
       style={{ minHeight: height }}
     >
       {SLOTS.map(slot => (

@@ -67,7 +67,7 @@ function RightClickTarget({
   return (
     <ContextMenuTrigger>
       <div
-        className="flex items-center justify-center box-border min-w-0 w-full h-full min-h-[72px] px-3 text-center text-[12px] bg-(--button-face) text-(--button-text) shadow-(--shadow-raised)"
+        className="flex items-center justify-center box-border min-w-0 w-full h-full min-h-18 px-3 text-center text-[12px] bg-(--button-face) text-(--button-text) shadow-(--shadow-raised)"
         style={style}
       >
         {label}
@@ -89,7 +89,7 @@ export function ContextMenuEdgeTestDemo(): React.ReactElement {
   return (
     <ContextMenu>
       <div
-        className="box-border grid gap-3 w-full h-full min-h-[280px] p-3 bg-(--window) shadow-(--shadow-border-field)"
+        className="box-border grid gap-3 w-full h-full min-h-70 p-3 bg-(--window) shadow-(--shadow-border-field)"
         style={{
           gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
           gridTemplateRows: 'repeat(3, minmax(0, 1fr))',

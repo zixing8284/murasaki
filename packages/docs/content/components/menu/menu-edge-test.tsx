@@ -98,7 +98,7 @@ export function MenuEdgeTestDemo(): React.ReactElement {
   return (
     <div
       ref={boundaryRef}
-      className="relative w-full max-w-[720px] min-h-[460px] overflow-hidden p-3 bg-(--window) shadow-(--shadow-border-field)"
+      className="relative w-full max-w-180 min-h-115 overflow-hidden p-3 bg-(--window) shadow-(--shadow-border-field)"
     >
       {EDGE_MENUS.map(menu => (
         <div key={menu.id} className="absolute" style={menu.style}>
@@ -106,7 +106,7 @@ export function MenuEdgeTestDemo(): React.ReactElement {
         </div>
       ))}
       <div
-        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[176px] text-center text-[12px] text-(--gray-text)"
+        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-44 text-center text-[12px] text-(--gray-text)"
       >
         Hover Accessories
       </div>

@@ -9,7 +9,7 @@ const titleBarVariants = cva(
     'flex',
     'items-center',
     'justify-between',
-    'h-[18px]',
+    'h-4.5',
     'px-0.5',
     'text-[11px]',
     'font-bold',

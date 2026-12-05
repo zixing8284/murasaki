@@ -67,6 +67,7 @@ When changing docs only (no UI changes), run `pnpm docs:build`, `pnpm docs:embed
 - Use `cn()` by default and `cnPure()` only when the base font injection should be skipped.
 - Floating UI such as submenus, context menus, tooltips, and default window portals must use the scoped layer root seam (`LayerProvider` / internal layer portal helper), not direct `document.body` portals with global `9999` z-index values.
 - Prefer Tailwind utilities over custom CSS. Add CSS only when Tailwind cannot express the style cleanly.
+- Write canonical Tailwind v4 classes: prefer the spacing scale over arbitrary px values when they are exact multiples of 0.25rem (`w-[26px]` → `w-6.5`, `h-[314px]` → `h-78.5`). The Tailwind CSS IntelliSense extension flags these in the editor (`suggestCanonicalClasses`); ESLint does not, so `pnpm lint` passing is not enough.
 - Prefer CSS-variable-backed Tailwind values over hardcoded colors so components remain themeable.
 - Do not import private helpers across component directories. If a primitive is needed by more than one component, promote it to `packages/ui/src/primitives/` and keep it internal.
 - For complex pixel-precise graphics, prefer inline SVG components that use theme variables.

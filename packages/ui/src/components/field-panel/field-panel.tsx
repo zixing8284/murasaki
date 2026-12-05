@@ -13,7 +13,7 @@ const fieldPanelVariants = cva(
     'before:shadow-(--shadow-border-field)',
     'before:pointer-events-none',
     'before:z-[1]',
-    'p-[2px]',
+    'p-0.5',
     'overflow-hidden',
   ],
   {

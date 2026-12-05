@@ -30,7 +30,7 @@ const menuVariants = cva([
   'flex-col',
   'items-stretch',
   'p-1',
-  'min-w-[130px]',
+  'min-w-32.5',
   'list-none',
   'm-0',
 ])
@@ -225,8 +225,8 @@ const menuItemVariants = cva(
     'flex-row',
     'items-center',
     'gap-2',
-    'px-[6px]',
-    'py-[4px]',
+    'px-1.5',
+    'py-1',
     'm-[1px_0]',
     'list-none',
   ],
@@ -256,7 +256,7 @@ const menuItemVariants = cva(
 // items opt into the same gutter via `reserveIconSpace` so their labels stay
 // aligned with checkable siblings. Consumer icons are composed as children and
 // are never forced to a fixed size (shadcn-style composition).
-const MENU_INDICATOR_SLOT = 'flex size-[16px] shrink-0 items-center justify-center'
+const MENU_INDICATOR_SLOT = 'flex size-4 shrink-0 items-center justify-center'
 
 function MenuCheckIcon(): React.ReactElement {
   return (
@@ -374,8 +374,8 @@ export function MenuSeparator({ className, ref, ...props }: MenuSeparatorProps):
 // ─── MenuLabel ───────────────────────────────────────────────────
 
 const menuLabelVariants = cva([
-  'px-[6px]',
-  'py-[4px]',
+  'px-1.5',
+  'py-1',
   'm-[1px_0]',
   'text-(--gray-text)',
   'select-none',

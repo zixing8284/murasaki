@@ -70,11 +70,15 @@ const WINDOW_HEIGHT = 392
 const WINDOW_OFFSET = { left: 357, top: 51 }
 
 // Hue across, lightness up, at full saturation.
-const AREA_BACKGROUND = 'linear-gradient(to bottom, #fff 0%, rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0) 50%, #000 100%), linear-gradient(to right, #f00 0%, #ff0 16.667%, #0f0 33.333%, #0ff 50%, #00f 66.667%, #f0f 83.333%, #f00 100%)'
+const AREA_BACKGROUND
+  = 'linear-gradient(to bottom, #fff 0%, rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0) 50%, #000 100%), linear-gradient(to right, #f00 0%, #ff0 16.667%, #0f0 33.333%, #0ff 50%, #00f 66.667%, #f0f 83.333%, #f00 100%)'
 
-const SWATCH_CLASS = 'h-[17px] w-5 bg-(--color-picker-color) p-0 shadow-(--shadow-border-field) outline-none data-selected:ring-0 data-[active-swatch=true]:h-[19px] data-[active-swatch=true]:w-[22px] data-[active-swatch=true]:border data-[active-swatch=true]:border-black data-[active-swatch=true]:outline-1 data-[active-swatch=true]:outline-dotted data-[active-swatch=true]:outline-white data-[active-swatch=true]:-outline-offset-3'
-const SWATCH_GRID_CLASS = 'ml-px mt-[3px] grid grid-cols-[repeat(8,16px)] auto-rows-[16px] gap-1.5'
-const SECTION_LABEL_CLASS = 'mb-1 block h-[13px] leading-[13px] whitespace-nowrap text-(--window-text)'
+const SWATCH_CLASS
+  = 'h-[17px] w-5 bg-(--color-picker-color) p-0 shadow-(--shadow-border-field) outline-none data-selected:ring-0 data-[active-swatch=true]:h-[19px] data-[active-swatch=true]:w-5.5 data-[active-swatch=true]:border data-[active-swatch=true]:border-black data-[active-swatch=true]:outline-1 data-[active-swatch=true]:outline-dotted data-[active-swatch=true]:outline-white data-[active-swatch=true]:-outline-offset-3'
+const SWATCH_GRID_CLASS
+  = 'ml-px mt-[3px] grid grid-cols-[repeat(8,16px)] auto-rows-[16px] gap-1.5'
+const SECTION_LABEL_CLASS
+  = 'mb-1 block h-[13px] leading-[13px] whitespace-nowrap text-(--window-text)'
 
 export interface ColorPickerCustomColor {
   id: string
@@ -115,9 +119,10 @@ function getColorChannels(value: string): ColorChannels | null {
   const min = Math.min(r, g, b)
   const delta = max - min
   const lightness = (max + min) / 2
-  const saturation = delta === 0
-    ? 0
-    : delta / (1 - Math.abs(2 * lightness - 1))
+  const saturation
+    = delta === 0
+      ? 0
+      : delta / (1 - Math.abs(2 * lightness - 1))
 
   let hue = 0
   if (delta !== 0) {
@@ -125,8 +130,7 @@ function getColorChannels(value: string): ColorChannels | null {
       hue = ((g - b) / delta) % 6
     else if (max === g)
       hue = (b - r) / delta + 2
-    else
-      hue = (r - g) / delta + 4
+    else hue = (r - g) / delta + 4
     hue *= 60
     if (hue < 0)
       hue += 360
@@ -149,18 +153,26 @@ function hslToHex(hue: number, saturation: number, lightness: number): string {
   const channel = (n: number): string => {
     const k = (n + hue / 30) % 12
     const value = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))
-    return Math.round(value * 255).toString(16).padStart(2, '0')
+    return Math.round(value * 255)
+      .toString(16)
+      .padStart(2, '0')
   }
   return `#${channel(0)}${channel(8)}${channel(4)}`
 }
 
-function getMatchingSwatchId(value: string, customColors: ColorPickerCustomColor[]): string | null {
+function getMatchingSwatchId(
+  value: string,
+  customColors: ColorPickerCustomColor[],
+): string | null {
   const normalizedValue = value.toLowerCase()
   const swatches = [
     ...BASIC_COLOR_SWATCHES,
     ...customColors,
   ]
-  return swatches.find(swatch => swatch.color.toLowerCase() === normalizedValue)?.id ?? null
+  return (
+    swatches.find(swatch => swatch.color.toLowerCase() === normalizedValue)
+      ?.id ?? null
+  )
 }
 
 interface ColorFieldProps {
@@ -172,13 +184,13 @@ function ColorField({ label, value }: ColorFieldProps): React.ReactElement {
   const [accelerator, ...rest] = label
   return (
     <label className="flex h-5.25 items-center">
-      <span className="w-[26px] whitespace-nowrap text-center text-(--window-text)">
+      <span className="w-6.5 whitespace-nowrap text-center text-(--window-text)">
         <u>{accelerator}</u>
         {`${rest.join('')}:`}
       </span>
       <TextBox
         aria-label={label}
-        className="w-[28px] pl-1 pr-1 read-only:bg-(--window) read-only:text-(--window-text)"
+        className="w-7 pl-1 pr-1 read-only:bg-(--window) read-only:text-(--window-text)"
         readOnly
         value={value === undefined
           ? ''
@@ -190,7 +202,14 @@ function ColorField({ label, value }: ColorFieldProps): React.ReactElement {
 
 function SliderArrow(): React.ReactElement {
   return (
-    <svg aria-hidden="true" className="block" height="8" shapeRendering="crispEdges" viewBox="0 0 8 8" width="8">
+    <svg
+      aria-hidden="true"
+      className="block"
+      height="8"
+      shapeRendering="crispEdges"
+      viewBox="0 0 8 8"
+      width="8"
+    >
       <path d="M6 0v8H5V7H4V6H3V5H2V3H3V2H4V1H5V0z" fill="#000" />
     </svg>
   )
@@ -223,9 +242,10 @@ export function ColorPickerDialog({
   const nextCustomColorRef = useRef(0)
   const lastHueRef = useRef(getColorChannels(value)?.hue ?? 0)
   const channels = getColorChannels(color)
-  const hue = channels && channels.saturation > 0
-    ? channels.hue
-    : lastHueRef.current
+  const hue
+    = channels && channels.saturation > 0
+      ? channels.hue
+      : lastHueRef.current
 
   function handleOpen(): void {
     host?.onActivate()
@@ -238,13 +258,19 @@ export function ColorPickerDialog({
 
   function handleColorChange(
     nextColor: string,
-    details: { reason: string, color: { coords: [number | null, number | null, number | null] } },
+    details: {
+      reason: string
+      color: { coords: [number | null, number | null, number | null] }
+    },
   ): void {
     let next = nextColor
     const [nextHue, , nextLightness] = details.color.coords
     if (nextHue !== null)
       lastHueRef.current = nextHue
-    const usesColorArea = details.reason === 'track-press' || details.reason === 'drag' || details.reason === 'step-key'
+    const usesColorArea
+      = details.reason === 'track-press'
+        || details.reason === 'drag'
+        || details.reason === 'step-key'
     if (usesColorArea)
       setActiveSwatchId(null)
     // The area and slider only move hue and lightness, so they always land on a fully saturated color.
@@ -268,7 +294,8 @@ export function ColorPickerDialog({
     const nextColors = [...customColors]
     const currentSlot = nextColors[nextCustomColorRef.current]
     nextColors[nextCustomColorRef.current] = { ...currentSlot, color }
-    nextCustomColorRef.current = (nextCustomColorRef.current + 1) % nextColors.length
+    nextCustomColorRef.current
+      = (nextCustomColorRef.current + 1) % nextColors.length
     onCustomColorsChange(nextColors)
   }
 
@@ -285,17 +312,17 @@ export function ColorPickerDialog({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={`Pick ${label.toLowerCase()} color`}
-        className="relative h-[21px] w-[81px] cursor-pointer border-none bg-(--button-face) p-0 shadow-(--shadow-raised) active:shadow-(--shadow-sunken) aria-expanded:shadow-(--shadow-sunken) active:*:translate-x-px active:*:translate-y-px aria-expanded:*:translate-x-px aria-expanded:*:translate-y-px"
+        className="relative h-5.25 w-20.25 cursor-pointer border-none bg-(--button-face) p-0 shadow-(--shadow-raised) active:shadow-(--shadow-sunken) aria-expanded:shadow-(--shadow-sunken) active:*:translate-x-px active:*:translate-y-px aria-expanded:*:translate-x-px aria-expanded:*:translate-y-px"
         onClick={handleOpen}
       >
-        <ColorPickerSwatch className="pointer-events-none absolute inset-y-[3px] left-[3px] right-[15px] h-auto w-auto border border-(--window-frame) bg-(--color-picker-color) shadow-none" />
+        <ColorPickerSwatch className="pointer-events-none absolute inset-y-0.75 left-0.75 right-3.75 h-auto w-auto border border-(--window-frame) bg-(--color-picker-color) shadow-none" />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-[3px] right-[11px] w-[2px] border-l border-l-(--button-shadow) border-r border-r-(--button-hilight)"
+          className="pointer-events-none absolute inset-y-0.75 right-2.75 w-0.5 border-l border-l-(--button-shadow) border-r border-r-(--button-hilight)"
         />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute right-1 top-[9px] h-[3px] w-[5px] bg-(--button-text)"
+          className="pointer-events-none absolute right-1 top-2.25 h-0.75 w-1.25 bg-(--button-text)"
           style={{
             maskImage: `url("${assetPath('/icons/scrolldown.png')}")`,
             maskRepeat: 'no-repeat',
@@ -308,24 +335,35 @@ export function ColorPickerDialog({
       {open && (
         <ModalWindow
           title="Color"
-          icon={<img alt="" className="size-4 shrink-0" draggable={false} src={assetPath(ICON.paint.sm)} />}
+          icon={(
+            <img
+              alt=""
+              className="size-4 shrink-0"
+              draggable={false}
+              src={assetPath(ICON.paint.sm)}
+            />
+          )}
           width={WINDOW_WIDTH}
           height={WINDOW_HEIGHT}
           offset={WINDOW_OFFSET}
           contentClassName="overflow-auto pl-[5px] pt-[7px]"
           onClose={handleCancel}
         >
-          <div className="flex h-[314px] pt-[25px]">
-            <div className="w-[207px] shrink-0 pl-1">
+          <div className="flex h-78.5 pt-6.25">
+            <div className="w-51.75 shrink-0 pl-1">
               <section className="mb-2.5 flex flex-col">
                 <span className={SECTION_LABEL_CLASS}>Basic colors:</span>
-                <ColorPickerSwatches aria-label="Basic colors" className={`${SWATCH_GRID_CLASS} mb-2`}>
+                <ColorPickerSwatches
+                  aria-label="Basic colors"
+                  className={`${SWATCH_GRID_CLASS} mb-2`}
+                >
                   {BASIC_COLOR_SWATCHES.map(({ id, color: basicColor }) => (
                     <ColorPickerSwatchItem
                       key={id}
                       className={SWATCH_CLASS}
                       data-active-swatch={
-                        activeSwatchId === id && basicColor.toLowerCase() === color.toLowerCase()
+                        activeSwatchId === id
+                        && basicColor.toLowerCase() === color.toLowerCase()
                           ? 'true'
                           : undefined
                       }
@@ -340,13 +378,17 @@ export function ColorPickerDialog({
 
               <section className="mb-2.5 flex flex-col">
                 <span className={SECTION_LABEL_CLASS}>Custom colors:</span>
-                <ColorPickerSwatches aria-label="Custom colors" className={`${SWATCH_GRID_CLASS} mb-2.5`}>
+                <ColorPickerSwatches
+                  aria-label="Custom colors"
+                  className={`${SWATCH_GRID_CLASS} mb-2.5`}
+                >
                   {customColors.map(customColor => (
                     <ColorPickerSwatchItem
                       key={customColor.id}
                       className={SWATCH_CLASS}
                       data-active-swatch={
-                        activeSwatchId === customColor.id && customColor.color.toLowerCase() === color.toLowerCase()
+                        activeSwatchId === customColor.id
+                        && customColor.color.toLowerCase() === color.toLowerCase()
                           ? 'true'
                           : undefined
                       }
@@ -367,7 +409,7 @@ export function ColorPickerDialog({
                 </span>
                 <TextBox
                   aria-label="Hex"
-                  className="ml-px w-[170px] read-only:bg-(--window) read-only:text-(--window-text)"
+                  className="ml-px w-42.5 read-only:bg-(--window) read-only:text-(--window-text)"
                   maxLength={7}
                   readOnly
                   value={color.toUpperCase()}
@@ -375,10 +417,10 @@ export function ColorPickerDialog({
               </label>
             </div>
 
-            <div className="w-[225px] shrink-0">
-              <div className="-ml-2 flex gap-[5px]">
+            <div className="w-56.25 shrink-0">
+              <div className="-ml-2 flex gap-1.25">
                 <ColorPickerArea
-                  className="relative size-[180px] shrink-0 cursor-crosshair border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight)"
+                  className="relative size-45 shrink-0 cursor-crosshair border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight)"
                   style={{ background: AREA_BACKGROUND }}
                   x="hue"
                   y="lightness"
@@ -387,24 +429,26 @@ export function ColorPickerDialog({
                 </ColorPickerArea>
                 <ColorPickerSlider
                   channel="lightness"
-                  className="relative ml-0.5 h-[180px] w-[14px] shrink-0 border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight)"
+                  className="relative ml-0.5 h-45 w-3.5 shrink-0 border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight)"
                   orientation="vertical"
-                  style={{ background: `linear-gradient(to bottom, #fff, ${hslToHex(hue, 100, 50)}, #000)` }}
+                  style={{
+                    background: `linear-gradient(to bottom, #fff, ${hslToHex(hue, 100, 50)}, #000)`,
+                  }}
                 >
-                  <ColorPickerSliderThumb className="absolute flex size-2 items-center justify-center border-none bg-transparent outline-none data-[orientation=vertical]:left-[12px] data-[orientation=vertical]:[translate:0_-50%]">
+                  <ColorPickerSliderThumb className="absolute flex size-2 items-center justify-center border-none bg-transparent outline-none data-[orientation=vertical]:left-3 data-[orientation=vertical]:[translate:0_-50%]">
                     <SliderArrow />
                   </ColorPickerSliderThumb>
                 </ColorPickerSlider>
               </div>
 
-              <div className="-ml-[9px] mt-[18px] flex">
+              <div className="-ml-2.25 mt-4.5 flex">
                 <ColorPickerSwatch
                   aria-label="Selected color"
-                  className="h-10 w-[50px] shrink-0 bg-(--color-picker-color) shadow-(--shadow-status-field)"
+                  className="h-10 w-12.5 shrink-0 bg-(--color-picker-color) shadow-(--shadow-status-field)"
                 />
                 <div
                   aria-label="Color values"
-                  className="ml-[22px] grid grid-cols-[65px_65px] gap-x-[5px] gap-y-1.5"
+                  className="ml-5.5 grid grid-cols-[65px_65px] gap-x-1.25 gap-y-1.5"
                   role="group"
                 >
                   <ColorField label="Hue" value={channels?.hue} />
@@ -418,12 +462,14 @@ export function ColorPickerDialog({
             </div>
           </div>
 
-          <div className="flex h-[38px] items-start justify-between pl-5 pr-5 pt-2.5">
-            <Button className="w-[140px]" onClick={handleAddCustomColor}>
+          <div className="flex h-9.5 items-start justify-between pl-5 pr-5 pt-2.5">
+            <Button className="w-35" onClick={handleAddCustomColor}>
               Add to Custom Colors
             </Button>
             <div className="flex gap-1">
-              <Button primary onClick={handleApply}>OK</Button>
+              <Button primary onClick={handleApply}>
+                OK
+              </Button>
               <Button onClick={handleCancel}>Cancel</Button>
             </div>
           </div>

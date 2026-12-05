@@ -24,7 +24,7 @@ export function SelectScrollableDemo(): React.ReactElement {
     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
       <label htmlFor="select-country">Country:</label>
       <Select name="country" defaultValue="cn">
-        <SelectTrigger id="select-country" className="w-[220px]">
+        <SelectTrigger id="select-country" className="w-55">
           <SelectValue placeholder="Select a country" />
         </SelectTrigger>
         <SelectContent maxHeight={96}>

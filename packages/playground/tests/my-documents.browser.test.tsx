@@ -61,7 +61,7 @@ function explorer(): React.ReactElement {
   return (
     <FileSystemProvider>
       <Window active>
-        <div className="h-[400px] w-[500px]">
+        <div className="h-100 w-125">
           <MyDocuments windowId="test" />
         </div>
       </Window>
@@ -142,12 +142,12 @@ describe('my Documents Explorer', () => {
     const screen = await render(
       <FileSystemProvider>
         <Window active>
-          <div data-testid="first-explorer" className="h-[400px] w-[500px]">
+          <div data-testid="first-explorer" className="h-100 w-125">
             <MyDocuments windowId="first" />
           </div>
         </Window>
         <Window active>
-          <div data-testid="second-explorer" className="h-[400px] w-[500px]">
+          <div data-testid="second-explorer" className="h-100 w-125">
             <MyDocuments windowId="second" />
           </div>
         </Window>

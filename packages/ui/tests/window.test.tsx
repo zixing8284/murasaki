@@ -308,7 +308,7 @@ describe('window integration', () => {
   it('keeps the resize grip above positioned scrollbar layers', async () => {
     const screen = await render(
       <Window>
-        <WindowFrame className="h-[200px] w-[200px]" data-testid="grip-frame">
+        <WindowFrame className="h-50 w-50" data-testid="grip-frame">
           <div className="absolute inset-0 z-5 bg-(--window)" />
           <WindowResizeGrip />
         </WindowFrame>

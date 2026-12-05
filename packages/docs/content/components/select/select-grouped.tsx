@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSepa
 export function SelectGroupedDemo(): React.ReactElement {
   return (
     <Select name="animal" defaultValue="cat">
-      <SelectTrigger className="w-[200px]">
+      <SelectTrigger className="w-50">
         <SelectValue placeholder="Select an animal" />
       </SelectTrigger>
       <SelectContent>

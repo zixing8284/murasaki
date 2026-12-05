@@ -20,7 +20,7 @@ export type ScrollAreaProps = React.ComponentProps<'div'>
  *
  * @example
  * ```tsx
- * <ScrollArea className="h-[200px] w-[300px]">
+ * <ScrollArea className="h-50 w-75">
  *   <p>Long content that overflows…</p>
  * </ScrollArea>
  * ```
@@ -71,7 +71,7 @@ export function ScrollArea({
 
   return (
     <ScrollAreaContext value={contextValue}>
-      <div className={cn('relative box-border p-[2px]', className)} {...props}>
+      <div className={cn('relative box-border p-0.5', className)} {...props}>
         <div className="relative size-full">
           <div
             ref={viewportRef}
@@ -104,7 +104,7 @@ export function ScrollArea({
  *
  * @example
  * ```tsx
- * <ScrollAreaLegacy className="h-[200px] w-[300px]">
+ * <ScrollAreaLegacy className="h-50 w-75">
  *   <p>Long content that overflows…</p>
  * </ScrollAreaLegacy>
  * ```
@@ -118,7 +118,7 @@ export function ScrollAreaLegacy({
   useScrollbar(viewportRef)
 
   return (
-    <div className={cn('relative box-border p-[2px]', className)} {...props}>
+    <div className={cn('relative box-border p-0.5', className)} {...props}>
       <div className="relative size-full">
         <div
           ref={viewportRef}

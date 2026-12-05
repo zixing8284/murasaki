@@ -25,7 +25,7 @@ describe('scroll-area', () => {
 
   it('renders children content', async () => {
     const screen = await render(
-      <ScrollArea className="h-[100px] w-[200px]">
+      <ScrollArea className="h-25 w-50">
         <p>Hello world</p>
       </ScrollArea>,
     )
@@ -34,7 +34,7 @@ describe('scroll-area', () => {
 
   it('renders a viewport div with overflow-auto', async () => {
     const screen = await render(
-      <ScrollArea data-testid="scroll-area" className="h-[100px] w-[200px]">
+      <ScrollArea data-testid="scroll-area" className="h-25 w-50">
         <p>Content</p>
       </ScrollArea>,
     )
@@ -47,7 +47,7 @@ describe('scroll-area', () => {
 
   it('forwards custom className to outer element', async () => {
     const screen = await render(
-      <ScrollArea data-testid="scroll-area" className="my-custom h-[100px]">
+      <ScrollArea data-testid="scroll-area" className="my-custom h-25">
         <p>Content</p>
       </ScrollArea>,
     )
@@ -58,7 +58,7 @@ describe('scroll-area', () => {
 
   it('forwards native HTML attributes', async () => {
     const screen = await render(
-      <ScrollArea data-testid="scroll-area" aria-label="Scrollable content" className="h-[100px]">
+      <ScrollArea data-testid="scroll-area" aria-label="Scrollable content" className="h-25">
         <p>Content</p>
       </ScrollArea>,
     )
@@ -72,7 +72,7 @@ describe('scroll-area', () => {
       <ScrollArea
         ref={(el) => { ref = el }}
         data-testid="scroll-area"
-        className="h-[100px]"
+        className="h-25"
       >
         <p>Content</p>
       </ScrollArea>,
@@ -84,7 +84,7 @@ describe('scroll-area', () => {
 
   it('renders scrollbar elements', async () => {
     const screen = await render(
-      <ScrollArea data-testid="scroll-area" className="h-[100px] w-[200px]">
+      <ScrollArea data-testid="scroll-area" className="h-25 w-50">
         <div style={{ height: '500px', width: '500px' }}>Tall content</div>
       </ScrollArea>,
     )
@@ -99,8 +99,8 @@ describe('scroll-area', () => {
     ['FieldPanel', FieldPanel],
   ])('keeps %s text and both scrollbars inside the inset frame', async (_name, Component) => {
     const screen = await render(
-      <Component data-testid="frame" className="h-[100px] w-[200px] bg-(--window) shadow-(--shadow-border-field)">
-        <div className="h-[300px] w-[400px]">
+      <Component data-testid="frame" className="h-25 w-50 bg-(--window) shadow-(--shadow-border-field)">
+        <div className="h-75 w-100">
           <span data-testid="row" className="block leading-[20px]">Item 01</span>
         </div>
       </Component>,
@@ -136,7 +136,7 @@ describe('scroll-area', () => {
 
   it('clips scrolling content before the scrollbar tracks', async () => {
     const screen = await render(
-      <ScrollArea data-testid="scroll-area" className="h-[100px] w-[200px]">
+      <ScrollArea data-testid="scroll-area" className="h-25 w-50">
         <div style={{ height: 300, width: 400 }}>Overflowing content</div>
       </ScrollArea>,
     )
@@ -171,7 +171,7 @@ describe('scroll-area', () => {
     ['horizontal', 400, 50],
   ])('only reserves space for the %s scrollbar', async (axis, width, height) => {
     const screen = await render(
-      <ScrollArea data-testid="scroll-area" className="h-[100px] w-[200px]">
+      <ScrollArea data-testid="scroll-area" className="h-25 w-50">
         <div style={{ width, height }} />
       </ScrollArea>,
     )
@@ -223,10 +223,10 @@ describe('scroll-area', () => {
       <Component
         data-testid="scroll-area"
         data-theme={theme}
-        className={`h-[100px] w-[200px] bg-(--window) ${shadow}`}
+        className={`h-25 w-50 bg-(--window) ${shadow}`}
       >
-        <div className="h-[300px] w-[400px] bg-red-500">
-          <span data-testid="scrolled-row" className="ml-[110px] block whitespace-nowrap leading-[20px]">Item 01</span>
+        <div className="h-75 w-100 bg-red-500">
+          <span data-testid="scrolled-row" className="ml-27.5 block whitespace-nowrap leading-[20px]">Item 01</span>
         </div>
       </Component>,
     )
@@ -264,7 +264,7 @@ describe('scroll-area', () => {
 
   it('allows a borderless area to use the full space', async () => {
     const screen = await render(
-      <ScrollArea data-testid="scroll-area" className="h-[100px] w-[200px] p-0">
+      <ScrollArea data-testid="scroll-area" className="h-25 w-50 p-0">
         <div>Content</div>
       </ScrollArea>,
     )
@@ -279,10 +279,10 @@ describe('scroll-area', () => {
     const screen = await render(
       <ScrollArea
         data-testid="scroll-area"
-        className="h-[100px] w-[200px] p-[4px]"
+        className="h-25 w-50 p-1"
         style={{ boxShadow: 'inset 0 0 0 4px black' }}
       >
-        <div className="h-[300px] w-[400px]">Item 01</div>
+        <div className="h-75 w-100">Item 01</div>
       </ScrollArea>,
     )
     const outer = screen.getByTestId('scroll-area').element()
@@ -299,7 +299,7 @@ describe('scroll-area', () => {
 describe('scroll-area-legacy', () => {
   it('renders children content', async () => {
     const screen = await render(
-      <ScrollAreaLegacy className="h-[100px] w-[200px]">
+      <ScrollAreaLegacy className="h-25 w-50">
         <p>Legacy content</p>
       </ScrollAreaLegacy>,
     )
@@ -308,7 +308,7 @@ describe('scroll-area-legacy', () => {
 
   it('renders a viewport div with overflow-auto', async () => {
     const screen = await render(
-      <ScrollAreaLegacy data-testid="scroll-area-legacy" className="h-[100px] w-[200px]">
+      <ScrollAreaLegacy data-testid="scroll-area-legacy" className="h-25 w-50">
         <p>Content</p>
       </ScrollAreaLegacy>,
     )
@@ -320,7 +320,7 @@ describe('scroll-area-legacy', () => {
 
   it('forwards custom className', async () => {
     const screen = await render(
-      <ScrollAreaLegacy data-testid="scroll-area-legacy" className="my-class h-[100px]">
+      <ScrollAreaLegacy data-testid="scroll-area-legacy" className="my-class h-25">
         <p>Content</p>
       </ScrollAreaLegacy>,
     )

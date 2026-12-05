@@ -14,7 +14,7 @@ export function SelectBasicDemo(): React.ReactElement {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <label htmlFor="select-color">Color:</label>
         <Select name="color" defaultValue="red">
-          <SelectTrigger id="select-color" className="w-[180px]">
+          <SelectTrigger id="select-color" className="w-45">
             <SelectValue placeholder="Select a color" />
           </SelectTrigger>
           <SelectContent>
@@ -29,7 +29,7 @@ export function SelectBasicDemo(): React.ReactElement {
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <label htmlFor="select-disabled">Disabled:</label>
         <Select name="disabled-example" defaultValue="none" disabled>
-          <SelectTrigger id="select-disabled" className="w-[180px]">
+          <SelectTrigger id="select-disabled" className="w-45">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

@@ -91,6 +91,7 @@ When changing docs only (no UI changes), run `pnpm docs:build`, `pnpm docs:embed
 - App metadata is registered in `packages/playground/src/contexts/process/directory.ts`.
 - Window implementations live under `packages/playground/src/directory/`.
 - Windows never exceed the desktop work area (the playground `base-window` frame caps to it), and fixed dialogs pin their OK/Cancel/Apply command bar (fill-height `flex` layout, scrollable body, `shrink-0` footer) so buttons stay visible at every resolution. See ADR 0014.
+- Windows that open owned dialogs (e.g. Display Properties → Color) use `ModalWindowHost` + `ModalWindow` from `packages/playground/src/shell/window/`: the dialog stays fully inside the desktop (scale-aware clamp) and blocks its owner until closed. Never hand-roll dialog placement, portals or blocking per window. See ADR 0015.
 - The Component Docs playground app is an iframe wrapper around `/programs/docs/index.html`; it should not own a second docs runtime.
 - Playground reusable icons belong under `packages/playground/public/icons/` as flat `{name}-{size}.png` files. Use `packages/playground/public/wallpaper/` for wallpapers and backgrounds. For small symbolic UI assets, search `public/icons/` first.
 

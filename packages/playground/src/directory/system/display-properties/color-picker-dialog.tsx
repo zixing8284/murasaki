@@ -9,20 +9,12 @@ import {
   ColorPickerSwatches,
   ColorPickerSwatchItem,
   TextBox,
-  Window,
-  WindowButtons,
-  WindowCloseButton,
-  WindowContent,
-  WindowFrame,
-  WindowPortal,
-  WindowTitle,
-  WindowTitleBar,
 } from '@murasaki-io/react98'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { assetPath } from '../../../lib/asset-path'
 import { ICON } from '../../../lib/icons'
-import { useShellWindowInteraction } from '../../../shell/input/use-shell-window-interaction'
-import { useColorWindowHost } from './color-window-host-context'
+import { ModalWindow } from '../../../shell/window/modal-window'
+import { useModalWindowHost } from '../../../shell/window/modal-window-host-context'
 
 const BASIC_COLORS = [
   '#ff8080',
@@ -74,8 +66,7 @@ const BASIC_COLOR_SWATCHES = BASIC_COLORS.map((color, index) => ({
 
 const WINDOW_WIDTH = 450
 const WINDOW_HEIGHT = 392
-const WINDOW_GAP = 12
-const WINDOW_TOP_OFFSET = 51
+const WINDOW_PLACEMENT = { gap: 12, top: 51 }
 
 // Hue across, lightness up, at full saturation.
 const AREA_BACKGROUND = 'linear-gradient(to bottom, #fff 0%, rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0) 50%, #000 100%), linear-gradient(to right, #f00 0%, #ff0 16.667%, #0f0 33.333%, #0ff 50%, #00f 66.667%, #f0f 83.333%, #f00 100%)'
@@ -162,46 +153,6 @@ function hslToHex(hue: number, saturation: number, lightness: number): string {
   return `#${channel(0)}${channel(8)}${channel(4)}`
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value))
-}
-
-function getInitialPosition(trigger: HTMLElement, container: HTMLElement | null): { left: number, top: number } {
-  const bounds = container?.getBoundingClientRect()
-  const originLeft = bounds?.left ?? 0
-  const originTop = bounds?.top ?? 0
-  const width = bounds?.width ?? document.documentElement.clientWidth
-  const height = bounds?.height ?? document.documentElement.clientHeight
-  const maxLeft = Math.max(0, width - WINDOW_WIDTH)
-  const maxTop = Math.max(0, height - WINDOW_HEIGHT)
-  const parent = trigger.closest<HTMLElement>('[data-window-frame]')?.getBoundingClientRect()
-  const leftOfParent = parent
-    ? parent.left - originLeft - WINDOW_WIDTH - WINDOW_GAP
-    : undefined
-  const rightOfParent = parent
-    ? parent.right - originLeft + WINDOW_GAP
-    : undefined
-  const centeredOnParent = parent
-    ? parent.left - originLeft + (parent.width - WINDOW_WIDTH) / 2
-    : maxLeft / 2
-  const preferredLeft = rightOfParent !== undefined && rightOfParent <= maxLeft
-    ? rightOfParent
-    : leftOfParent !== undefined && leftOfParent >= 0
-      ? leftOfParent
-      : centeredOnParent
-
-  return {
-    left: Math.round(clamp(preferredLeft, 0, maxLeft)),
-    top: Math.round(clamp(
-      parent
-        ? parent.top - originTop + WINDOW_TOP_OFFSET
-        : maxTop / 2,
-      0,
-      maxTop,
-    )),
-  }
-}
-
 function getMatchingSwatchId(value: string, customColors: ColorPickerCustomColor[]): string | null {
   const normalizedValue = value.toLowerCase()
   const swatches = [
@@ -263,11 +214,9 @@ export function ColorPickerDialog({
   onValueCancel,
   onCustomColorsChange,
 }: ColorPickerDialogProps): React.ReactElement {
-  const host = useColorWindowHost()
-  const colorWindowId = useId()
+  const host = useModalWindowHost()
   const [open, setOpen] = useState(false)
   const [color, setColor] = useState(value)
-  const [position, setPosition] = useState({ left: 0, top: 0 })
   const [activeSwatchId, setActiveSwatchId] = useState<string | null>(null)
   const originalColorRef = useRef(value)
   const nextCustomColorRef = useRef(0)
@@ -277,25 +226,12 @@ export function ColorPickerDialog({
     ? channels.hue
     : lastHueRef.current
 
-  const { frameRef, setFrameRef, setDragHandleRef } = useShellWindowInteraction({
-    windowId: `color-${colorWindowId}`,
-    container: host?.container ?? null,
-    resizable: false,
-    onActivate: host?.onActivate,
-  })
-
-  useEffect(() => {
-    if (open)
-      frameRef.current?.focus({ preventScroll: true })
-  }, [open, frameRef])
-
-  function handleOpen(event: React.MouseEvent<HTMLButtonElement>): void {
+  function handleOpen(): void {
     host?.onActivate()
     originalColorRef.current = value
     lastHueRef.current = getColorChannels(value)?.hue ?? lastHueRef.current
     setColor(value)
     setActiveSwatchId(getMatchingSwatchId(value, customColors))
-    setPosition(getInitialPosition(event.currentTarget, host?.container ?? null))
     setOpen(true)
   }
 
@@ -325,13 +261,6 @@ export function ColorPickerDialog({
   function handleCancel(): void {
     onValueCancel(originalColorRef.current)
     setOpen(false)
-  }
-
-  function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
-    if (event.key !== 'Escape')
-      return
-    event.stopPropagation()
-    handleCancel()
   }
 
   function handleAddCustomColor(): void {
@@ -376,153 +305,128 @@ export function ColorPickerDialog({
       </button>
 
       {open && (
-        <Window active={host?.active ?? true} positioning="absolute" maximizable={false}>
-          <WindowPortal container={host?.container}>
-            <WindowFrame
-              ref={setFrameRef}
-              aria-label="Color"
-              className="max-h-full max-w-full outline-none"
-              role="dialog"
-              style={{
-                width: WINDOW_WIDTH,
-                height: WINDOW_HEIGHT,
-                left: position.left,
-                top: position.top,
-                zIndex: host?.zIndex,
-              }}
-              tabIndex={-1}
-              onKeyDown={handleKeyDown}
-              onPointerDown={(event) => {
-                event.stopPropagation()
-                host?.onActivate()
-              }}
-            >
-              <WindowTitleBar ref={setDragHandleRef} className="touch-none">
-                <WindowTitle icon={<img alt="" className="size-4 shrink-0" draggable={false} src={assetPath(ICON.paint.sm)} />}>
-                  Color
-                </WindowTitle>
-                <WindowButtons>
-                  <WindowCloseButton onClick={handleCancel} />
-                </WindowButtons>
-              </WindowTitleBar>
+        <ModalWindow
+          title="Color"
+          icon={<img alt="" className="size-4 shrink-0" draggable={false} src={assetPath(ICON.paint.sm)} />}
+          width={WINDOW_WIDTH}
+          height={WINDOW_HEIGHT}
+          placement={WINDOW_PLACEMENT}
+          contentClassName="overflow-auto pl-[5px] pt-[7px]"
+          onClose={handleCancel}
+        >
+          <div className="flex h-[314px] pt-[25px]">
+            <div className="w-[207px] shrink-0 pl-1">
+              <section className="mb-2.5 flex flex-col">
+                <span className={SECTION_LABEL_CLASS}>Basic colors:</span>
+                <ColorPickerSwatches aria-label="Basic colors" className={`${SWATCH_GRID_CLASS} mb-2`}>
+                  {BASIC_COLOR_SWATCHES.map(({ id, color: basicColor }) => (
+                    <ColorPickerSwatchItem
+                      key={id}
+                      className={SWATCH_CLASS}
+                      data-active-swatch={
+                        activeSwatchId === id && basicColor.toLowerCase() === color.toLowerCase()
+                          ? 'true'
+                          : undefined
+                      }
+                      title={basicColor}
+                      value={basicColor}
+                      onFocus={() => setActiveSwatchId(id)}
+                      onClick={() => setActiveSwatchId(id)}
+                    />
+                  ))}
+                </ColorPickerSwatches>
+              </section>
 
-              <WindowContent className="overflow-auto pl-[5px] pt-[7px]">
-                <div className="flex h-[314px] pt-[25px]">
-                  <div className="w-[207px] shrink-0 pl-1">
-                    <section className="mb-2.5 flex flex-col">
-                      <span className={SECTION_LABEL_CLASS}>Basic colors:</span>
-                      <ColorPickerSwatches aria-label="Basic colors" className={`${SWATCH_GRID_CLASS} mb-2`}>
-                        {BASIC_COLOR_SWATCHES.map(({ id, color: basicColor }) => (
-                          <ColorPickerSwatchItem
-                            key={id}
-                            className={SWATCH_CLASS}
-                            data-active-swatch={
-                              activeSwatchId === id && basicColor.toLowerCase() === color.toLowerCase()
-                                ? 'true'
-                                : undefined
-                            }
-                            title={basicColor}
-                            value={basicColor}
-                            onFocus={() => setActiveSwatchId(id)}
-                            onClick={() => setActiveSwatchId(id)}
-                          />
-                        ))}
-                      </ColorPickerSwatches>
-                    </section>
+              <section className="mb-2.5 flex flex-col">
+                <span className={SECTION_LABEL_CLASS}>Custom colors:</span>
+                <ColorPickerSwatches aria-label="Custom colors" className={`${SWATCH_GRID_CLASS} mb-2.5`}>
+                  {customColors.map(customColor => (
+                    <ColorPickerSwatchItem
+                      key={customColor.id}
+                      className={SWATCH_CLASS}
+                      data-active-swatch={
+                        activeSwatchId === customColor.id && customColor.color.toLowerCase() === color.toLowerCase()
+                          ? 'true'
+                          : undefined
+                      }
+                      title={customColor.color}
+                      value={customColor.color}
+                      onFocus={() => setActiveSwatchId(customColor.id)}
+                      onClick={() => setActiveSwatchId(customColor.id)}
+                    />
+                  ))}
+                </ColorPickerSwatches>
+              </section>
 
-                    <section className="mb-2.5 flex flex-col">
-                      <span className={SECTION_LABEL_CLASS}>Custom colors:</span>
-                      <ColorPickerSwatches aria-label="Custom colors" className={`${SWATCH_GRID_CLASS} mb-2.5`}>
-                        {customColors.map(customColor => (
-                          <ColorPickerSwatchItem
-                            key={customColor.id}
-                            className={SWATCH_CLASS}
-                            data-active-swatch={
-                              activeSwatchId === customColor.id && customColor.color.toLowerCase() === color.toLowerCase()
-                                ? 'true'
-                                : undefined
-                            }
-                            title={customColor.color}
-                            value={customColor.color}
-                            onFocus={() => setActiveSwatchId(customColor.id)}
-                            onClick={() => setActiveSwatchId(customColor.id)}
-                          />
-                        ))}
-                      </ColorPickerSwatches>
-                    </section>
+              <label className="flex flex-col">
+                <span className={SECTION_LABEL_CLASS}>
+                  He
+                  <u>x</u>
+                  :
+                </span>
+                <TextBox
+                  aria-label="Hex"
+                  className="ml-px w-[170px] read-only:bg-(--window) read-only:text-(--window-text)"
+                  maxLength={7}
+                  readOnly
+                  value={color.toUpperCase()}
+                />
+              </label>
+            </div>
 
-                    <label className="flex flex-col">
-                      <span className={SECTION_LABEL_CLASS}>
-                        He
-                        <u>x</u>
-                        :
-                      </span>
-                      <TextBox
-                        aria-label="Hex"
-                        className="ml-px w-[170px] read-only:bg-(--window) read-only:text-(--window-text)"
-                        maxLength={7}
-                        readOnly
-                        value={color.toUpperCase()}
-                      />
-                    </label>
-                  </div>
+            <div className="w-[225px] shrink-0">
+              <div className="-ml-2 flex gap-[5px]">
+                <ColorPickerArea
+                  className="relative size-[180px] shrink-0 cursor-crosshair border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight)"
+                  style={{ background: AREA_BACKGROUND }}
+                  x="hue"
+                  y="lightness"
+                >
+                  <ColorPickerAreaThumb />
+                </ColorPickerArea>
+                <ColorPickerSlider
+                  channel="lightness"
+                  className="relative ml-0.5 h-[180px] w-[14px] shrink-0 border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight)"
+                  orientation="vertical"
+                  style={{ background: `linear-gradient(to bottom, #fff, ${hslToHex(hue, 100, 50)}, #000)` }}
+                >
+                  <ColorPickerSliderThumb className="absolute flex size-2 items-center justify-center border-none bg-transparent outline-none data-[orientation=vertical]:left-[12px] data-[orientation=vertical]:[translate:0_-50%]">
+                    <SliderArrow />
+                  </ColorPickerSliderThumb>
+                </ColorPickerSlider>
+              </div>
 
-                  <div className="w-[225px] shrink-0">
-                    <div className="-ml-2 flex gap-[5px]">
-                      <ColorPickerArea
-                        className="relative size-[180px] shrink-0 cursor-crosshair border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight)"
-                        style={{ background: AREA_BACKGROUND }}
-                        x="hue"
-                        y="lightness"
-                      >
-                        <ColorPickerAreaThumb />
-                      </ColorPickerArea>
-                      <ColorPickerSlider
-                        channel="lightness"
-                        className="relative ml-0.5 h-[180px] w-[14px] shrink-0 border border-(--button-dk-shadow) border-r-(--button-hilight) border-b-(--button-hilight)"
-                        orientation="vertical"
-                        style={{ background: `linear-gradient(to bottom, #fff, ${hslToHex(hue, 100, 50)}, #000)` }}
-                      >
-                        <ColorPickerSliderThumb className="absolute flex size-2 items-center justify-center border-none bg-transparent outline-none data-[orientation=vertical]:left-[12px] data-[orientation=vertical]:[translate:0_-50%]">
-                          <SliderArrow />
-                        </ColorPickerSliderThumb>
-                      </ColorPickerSlider>
-                    </div>
-
-                    <div className="-ml-[9px] mt-[18px] flex">
-                      <ColorPickerSwatch
-                        aria-label="Selected color"
-                        className="h-10 w-[50px] shrink-0 bg-(--color-picker-color) shadow-(--shadow-status-field)"
-                      />
-                      <div
-                        aria-label="Color values"
-                        className="ml-[22px] grid grid-cols-[65px_65px] gap-x-[5px] gap-y-1.5"
-                        role="group"
-                      >
-                        <ColorField label="Hue" value={channels?.hue} />
-                        <ColorField label="Red" value={channels?.red} />
-                        <ColorField label="Sat" value={channels?.saturation} />
-                        <ColorField label="Grn" value={channels?.green} />
-                        <ColorField label="Lum" value={channels?.lightness} />
-                        <ColorField label="Blue" value={channels?.blue} />
-                      </div>
-                    </div>
-                  </div>
+              <div className="-ml-[9px] mt-[18px] flex">
+                <ColorPickerSwatch
+                  aria-label="Selected color"
+                  className="h-10 w-[50px] shrink-0 bg-(--color-picker-color) shadow-(--shadow-status-field)"
+                />
+                <div
+                  aria-label="Color values"
+                  className="ml-[22px] grid grid-cols-[65px_65px] gap-x-[5px] gap-y-1.5"
+                  role="group"
+                >
+                  <ColorField label="Hue" value={channels?.hue} />
+                  <ColorField label="Red" value={channels?.red} />
+                  <ColorField label="Sat" value={channels?.saturation} />
+                  <ColorField label="Grn" value={channels?.green} />
+                  <ColorField label="Lum" value={channels?.lightness} />
+                  <ColorField label="Blue" value={channels?.blue} />
                 </div>
+              </div>
+            </div>
+          </div>
 
-                <div className="flex h-[38px] items-start justify-between pl-5 pr-5 pt-2.5">
-                  <Button className="w-[140px]" onClick={handleAddCustomColor}>
-                    Add to Custom Colors
-                  </Button>
-                  <div className="flex gap-1">
-                    <Button primary onClick={handleApply}>OK</Button>
-                    <Button onClick={handleCancel}>Cancel</Button>
-                  </div>
-                </div>
-              </WindowContent>
-            </WindowFrame>
-          </WindowPortal>
-        </Window>
+          <div className="flex h-[38px] items-start justify-between pl-5 pr-5 pt-2.5">
+            <Button className="w-[140px]" onClick={handleAddCustomColor}>
+              Add to Custom Colors
+            </Button>
+            <div className="flex gap-1">
+              <Button primary onClick={handleApply}>OK</Button>
+              <Button onClick={handleCancel}>Cancel</Button>
+            </div>
+          </div>
+        </ModalWindow>
       )}
     </ColorPicker>
   )

@@ -13,8 +13,8 @@ import { useIsMobile } from '../../../hooks/use-is-mobile'
 import { useMonitorFrame } from '../../../hooks/use-monitor-frame'
 import { areWallpaperSettingsEqual, useWallpaper } from '../../../hooks/use-wallpaper'
 import { listWallpaperImages } from '../../../lib/wallpaper-storage'
+import { ModalWindowHost } from '../../../shell/window/modal-window-host'
 import { AppearanceTab } from './appearance-tab'
-import { ColorWindowHost } from './color-window-host'
 import { formReducer } from './form-state'
 import { ThemeTab } from './theme-tab'
 import { WallpaperTab } from './wallpaper-tab'
@@ -147,7 +147,7 @@ export function DisplayProperties({ windowId }: ProcessComponentProps): React.Re
   }
 
   return (
-    <ColorWindowHost windowId={windowId}>
+    <ModalWindowHost windowId={windowId}>
       <div className="flex h-full min-h-0 flex-col gap-3">
         <Tabs defaultValue="theme" className="min-h-0 w-full flex-1" keepMounted>
           <TabList>
@@ -203,6 +203,6 @@ export function DisplayProperties({ windowId }: ProcessComponentProps): React.Re
           </Button>
         </div>
       </div>
-    </ColorWindowHost>
+    </ModalWindowHost>
   )
 }

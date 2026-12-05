@@ -1,0 +1,39 @@
+# Use with Next.js
+
+The package root is a client component boundary. You can import its components
+from an App Router server-rendered page without turning the whole page into a
+client component.
+
+Your own component still needs a `'use client'` directive when it uses hooks,
+event handlers, or other client-only features. Place the directive at the top
+of that component's file; its server-rendered parent can remain a Server Component.
+
+Import the compiled stylesheet in the root layout:
+
+```tsx
+import '@murasaki-io/react98/globals.css'
+```
+
+Render the provider and components in the page:
+
+```tsx
+import { Button, ThemeProvider } from '@murasaki-io/react98'
+
+export default function Page() {
+  return (
+    <ThemeProvider defaultTheme="windows-98" storageKey={null}>
+      <Button>OK</Button>
+    </ThemeProvider>
+  )
+}
+```
+
+For a non-default theme, set the same `data-theme` on the server-rendered
+`<html>` element and pass that theme as `defaultTheme`. Use request-aware data
+for the initial theme rather than browser storage, which is not available during
+server rendering. `storageKey={null}` disables persistence; omit it if the app
+also wants to save later theme changes in browser storage. An explicit
+`defaultTheme` takes precedence over that stored value during initialization,
+so restore the desired theme from request-aware data on a later page load.
+
+See [ThemeProvider](/components/theme-provider) for its API and SSR behavior.

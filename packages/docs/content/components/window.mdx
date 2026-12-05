@@ -3,7 +3,7 @@ import { WindowMenuDemo } from './window/window-menu'
 
 # Window
 
-The Window suite is a set of composable primitives for Windows 98 application chrome. `Window` is the root: it owns window state (active, maximized, minimized) and shares it with the slots below.
+The Window suite provides composable primitives for Windows 98 application chrome. `Window` manages maximized state and shares it with its parts. The app supplies `active` and `minimized`.
 
 `Window` renders **no DOM of its own** — it is a context provider, like a shadcn/ui root. That is deliberate: window managers need full control over layout, portalling, stacking, and drag/resize, so those concerns stay in your app while `Window` only coordinates state. Wire the [`useDraggable`](/hooks/use-draggable) and [`useResizable`](/hooks/use-resizable) hooks onto the frame yourself — see [Build a complete window](#build-a-complete-window) below.
 
@@ -82,6 +82,8 @@ The root context provider. Renders no element of its own.
 Because `Window` renders no DOM, a draggable, resizable window is assembled by wiring the interaction hooks onto the frame and title bar yourself:
 
 ```tsx
+'use client'
+
 import {
   MenuItem,
   useDraggable,
@@ -147,12 +149,14 @@ function MyWindow() {
 }
 ```
 
-For a full desktop shell — multiple windows, z-index stacking, taskbar, and position persistence — see the [Build a desktop](/guides/build-a-desktop) guide.
+The minimize, close, and menu items above show the chrome only; provide your own handlers to make them work. The maximize button manages maximized state itself.
+
+For multiple windows, z-index stacking, and a taskbar, see the [Build a desktop](/guides/build-a-desktop) guide.
 
 ### Positioning model
 
 - `left` / `top` and `width` / `height` are **static inline styles** you set once for the initial layout.
-- Dragging adds a `translate()` **transform** on top of the base position; `useDraggable` re-clamps it to the container/viewport.
+- Dragging adds a `translate()` **transform** on top of the base position and constrains movement to the container or viewport. Set `clampPositionOnResize` to correct a position above the top boundary when the container or viewport resizes; it does not clamp the other edges.
 - Resizing **overwrites the inline `width` / `height`**; `useResizable` clamps it to `minWidth`/`minHeight`/`maxWidth`/`maxHeight` and the container/viewport.
 - `useDraggable` ignores mousedowns on `button` / `a` / `input` / `select` / `textarea` / `[role="button"]`, so the title-bar buttons keep working.
 

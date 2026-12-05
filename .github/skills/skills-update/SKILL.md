@@ -1,12 +1,14 @@
 ---
 name: skills-update
-description: Force-update all agent skills to their latest versions
+description: Reinstall selected Vercel agent skills from their upstream repository.
 disable-model-invocation: true
 ---
-Run the following command to force-update agent skills (bypasses the broken `npx skills update` detection):
+Run the workspace command to select and reinstall skills from
+`vercel-labs/agent-skills`:
 
 ```bash
-npx skills add vercel-labs/agent-skills
+pnpm skills:update
 ```
 
-Note: `npx skills update` sometimes reports "already up to date" even when the official skills have changed. Re-installing with `npx skills add` overwrites the local files with the latest versions.
+This does not update skills from other sources or the project's own skills.
+Review the selected skills and resulting changes before accepting an update.

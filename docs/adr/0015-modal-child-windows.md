@@ -23,7 +23,11 @@ per-window positioning, portals or blocking:
   the scale from `geometry.ts`). The frame carries `max-w-full max-h-full`, and dragging
   is bounded by the same container, so the dialog is always fully inside the desktop.
 
-A modal blocks its owner until closed (Windows 98 dialog rule); other windows stay usable.
+An owner-modal dialog blocks its owner until closed; other windows stay usable.
+Historical Microsoft guidance distinguishes modal and modeless secondary windows
+and recommends limiting modality ([design guidance](../design/windows-and-dialogs.md)).
+The desktop containment during
+dragging is a project requirement, not a claim about all Windows 98 dialogs.
 `DialogWindow` remains the lightweight in-window overlay for simple confirm/alert boxes.
 
 ## Consequences

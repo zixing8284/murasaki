@@ -9,7 +9,7 @@
 | `container` | `HTMLElement \| null` | `null` | Boundary element. When `null`, constrains to the viewport. |
 | `draggable` | `boolean` | `true` | Enable or disable dragging. |
 | `onDragChange` | `(dragging: boolean) => void` | - | Callback when drag starts or stops. |
-| `clampPositionOnResize` | `boolean` | `false` | Re-clamp position on container/viewport resize so the titlebar stays reachable. |
+| `clampPositionOnResize` | `boolean` | `false` | On container/viewport resize, move the target down if its top is above the boundary. Does not clamp the other edges. |
 
 ## Returns
 

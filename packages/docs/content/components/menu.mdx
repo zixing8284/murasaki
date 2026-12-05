@@ -72,7 +72,7 @@ Icons are composed as children â€” render your own element (`<img>`, `<svg>`, â€
 
 ## Icons
 
-`MenuItem` renders `icon` in a fixed 16px gutter that constrains oversized images (`max-width`/`max-height` + `object-contain`), so pixel-art icons stay centered and aligned with the label instead of clipping. Use `reserveIconSpace` on sibling items so their text lines up with iconned rows.
+Render an icon as the first child of a `MenuItem` or `MenuSubTrigger` and set its dimensions yourself. Use `reserveIconSpace` on plain sibling rows to align their labels with icon-bearing and checkable rows.
 
 ## ARIA
 

@@ -1,5 +1,13 @@
 # Pixel-font clipping safety
 
+## Status
+
+The clipping and whole-logical-pixel guidance remains relevant. The former
+blanket prohibition on scaling is superseded by [ADR 0013](0013-desktop-scaling-and-coordinate-seam.md):
+fit mode intentionally scales the screen. Integer logical positions do not
+guarantee integer device-pixel positions under scaling, zoom, or non-integer
+device pixel ratios; verify text visually in those cases.
+
 @murasaki-io/react98 treats clipped pixel-font text as a layout-sensitive surface. When a component uses `overflow: hidden`, `text-overflow: ellipsis`, an inset field border, or a scrollable/text-like row, the clip boundary must not sit flush against the first rendered glyph column.
 
 ## Problem
@@ -42,7 +50,10 @@ A comparable implementation uses the same class of pixel font and similar smooth
 
 The important detail is that the same display element owns padding, clipping, and ellipsis. Its clip boundary is several pixels away from the glyph's left stem.
 
-The same class of implementation is also immune for a second, deeper reason: it places windows at **integer pixel offsets** (e.g. `transform: translate3d(473px, 115px, 0px)`). Because every window origin is a whole pixel, no descendant clip box can inherit a fractional device-pixel position, so even clipped/ellipsis text never loses a glyph column.
+The reference implementation also places windows at integer pixel offsets (e.g.
+`transform: translate3d(473px, 115px, 0px)`), reducing fractional alignment
+at identity scale. This does not guarantee device-pixel alignment under scaling
+or zoom.
 
 ## Root cause: sub-pixel positioning (confirmed)
 
@@ -54,13 +65,15 @@ The defect is a rounding interaction, not a font or padding problem:
 
 Browser zoom "fixes" it because zoom changes the CSS-to-device-pixel mapping, sometimes realigning the clip box to a whole pixel.
 
-The library's Tailwind spacing scale is whole-pixel (`px-2` = 8px, `gap-3` = 12px, `size-6` = 24px, …), so once the **window origin** is a whole pixel, the entire horizontal offset chain stays integer and the clip boundary never lands mid-glyph. Snapping the window origin therefore removes the trigger app-wide, independent of any single component's padding.
+Whole-pixel spacing and snapped window origins reduce this trigger at identity
+scale. Fractional spacing, transforms, browser zoom, and device scale can still
+place a clip boundary between device pixels.
 
 ## Rule
 
 Fix the cause (sub-pixel alignment), not the symptom (a shaved glyph):
 
-1. **Snap movable / absolutely-positioned layers to whole pixels.** Window frames resolve their origin through `round(<position>, 1px)` (see `clampInitialPosition` in `packages/playground/src/shell/window/base-window.tsx`) and drag with integer translate deltas. Any new host that positions a layer from a percentage or fractional value must round the origin to an integer pixel. Do not reintroduce a global scale `transform` on the desktop — it makes every child sub-pixel.
+1. **Snap movable / absolutely-positioned layers to whole logical pixels.** Window frames resolve their origin through `round(<position>, 1px)` (see `clampInitialPosition` in `packages/playground/src/shell/window/base-window.tsx`) and drag with integer translate deltas. Round percentage or fractional origins. The intentional fit-mode screen transform follows ADR 0013; do not introduce additional scaling without accounting for coordinates and pixel rendering.
 2. **Do not clip pixel-font text unless truncation is actually required.** A label that fits uses a plain `whitespace-nowrap` span — never `truncate` / `overflow-hidden` "just in case".
 3. **When truncation is required, the clipping element owns its left padding** so the clip boundary sits inside the padding, away from the glyph:
 
@@ -73,20 +86,20 @@ For pixel-font text that can be clipped, make the clipping element glyph-safe:
 - Do not fix this by changing global font smoothing; that changes the Windows 98 rendering contract and still does not address the layout cause.
 - Do not scatter ad-hoc `padding` / `margin` onto non-clipping wrappers hoping to nudge alignment; that is a symptom patch, not the fix.
 
-## Select trigger pattern
+## Illustrative clipping pattern
 
-The custom `Select` trigger follows this shape:
+When a text element must truncate, use this shape:
 
 ```tsx
 <button className="relative h-5.25 p-0 shadow-(--shadow-border-field)">
   <span className="flex h-full w-full items-center overflow-hidden whitespace-nowrap text-ellipsis py-0.5 pl-1 pr-4.5 leading-none">
     {displayLabel}
   </span>
-  <ButtonDownIcon className="absolute right-0.5 top-0.5" />
 </button>
 ```
 
-This keeps the outer field border separate from the inner display area. The label span is the only clipping box for the selected text, and its left padding keeps the clip edge away from the glyph.
+This is a pattern, not a copy of the current `Select` implementation. It keeps
+the field border separate from the text's padded clipping area.
 
 ## Verification
 

@@ -1,22 +1,30 @@
 # @murasaki-io/react98
 
-@murasaki-io/react98 is a Windows 98-themed React component library. This documentation site is the source of truth for component reference pages, examples, and usage guidance.
+@murasaki-io/react98 is a React component library for building Windows 98-inspired interfaces.
 
-<div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
-  <section className="border border-(--m98-docs-border) p-3.5 [&_h2]:mt-0">
-    <h2>Component Reference</h2>
-    <p>Browse component APIs, behavior notes, accessibility guidance, keyboard support, and SSR expectations.</p>
-  </section>
-  <section className="border border-(--m98-docs-border) p-3.5 [&_h2]:mt-0">
-    <h2>Hooks</h2>
-    <p>Headless hooks for drag and resize interactions used internally by Window and other components.</p>
-  </section>
-  <section className="border border-(--m98-docs-border) p-3.5 [&_h2]:mt-0">
-    <h2>Examples</h2>
-    <p>Examples are maintained as ordinary TSX modules so they can be typed, linted, rendered, and embedded without generated sidecars.</p>
-  </section>
-</div>
+## Get started
 
-## Documentation Shape
+Install the package in an existing React app:
 
-Every public component has a dedicated reference page with live examples, source snippets, accessibility notes, and SSR expectations. The playground embeds this static docs build as an iframe so the docs system can stay independent from the desktop demo runtime.
+```bash
+pnpm add @murasaki-io/react98
+```
+
+Import the stylesheet at your app's entry point, then render a component:
+
+```tsx
+import '@murasaki-io/react98/globals.css'
+import { Button } from '@murasaki-io/react98'
+
+export function App() {
+  return <Button>OK</Button>
+}
+```
+
+For server-rendered apps, see [Use with Next.js](/guides/nextjs) for stylesheet placement and client boundaries.
+
+## Explore
+
+- [Components](/components) — APIs, live examples, and accessibility notes.
+- [Hooks](/hooks) — add drag and resize behavior to your own elements.
+- [Guides](/guides) — combine components into a desktop or set up Next.js.

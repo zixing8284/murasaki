@@ -20,9 +20,12 @@ Two things then went wrong:
    reported bug. The other dialogs already filled the frame and pinned their command
    bar, so only Display Properties regressed, but the rule was never written down.
 
-This matches the Windows 98 convention: dialogs are authored to fit the minimum
-supported resolution, their command buttons are chrome (always visible), and the
-window never extends past the screen work area.
+The historical Microsoft interface guidance recommends designing secondary
+windows to fit the minimum supported resolution and accounting for the taskbar
+([design guidance](../design/windows-and-dialogs.md)). Keeping command bars
+pinned and imposing desktop containment are
+project safeguards; this source does not establish that Windows 98 always
+prevented windows from extending beyond the work area.
 
 ## Decision
 

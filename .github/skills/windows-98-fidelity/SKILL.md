@@ -41,9 +41,11 @@ beveled visuals.
   Useful historical context; not a Windows 98-specific specification.
 - **1999, Windows 98/2000 era:** *Microsoft Windows User Experience*, ISBN
   9780735605664. [Catalog and restricted lending record](https://archive.org/details/microsoftwindows00micr_0).
-  The catalog lists chapters on input, windows, controls, secondary windows, and
-  visual design. The book also covers Windows 2000; verify version-specific claims.
-  These records establish metadata and availability, not access to the full text.
+  A user-supplied 2001 PDF titled *Official Guidelines for User Interface
+  Developers and Designers* identifies itself with the work and explicitly
+  covers Windows 98 and 2000; its exact relationship to the printed edition is
+  unverified. The design pages summarize relevant guidance without requiring a
+  local copy. Its recommendations are not proof of a specific application's behavior.
 - **Win32 behavior:** [Dialog keyboard and default processing](https://learn.microsoft.com/en-us/windows/win32/dlgbox/dlgbox-programming-considerations),
   [list-view state](https://learn.microsoft.com/en-us/windows/win32/api/commctrl/nf-commctrl-listview_setitemstate),
   and [property-sheet buttons](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/bb226808(v=vs.85)).
@@ -57,10 +59,11 @@ beveled visuals.
   and [keyboard](https://learn.microsoft.com/en-us/windows/win32/uxguide/inter-keyboard).
   Do not import Windows 7-specific visuals or blanket rules into a 98 replica.
 
-For copyrighted books, use a legal copy or authorized loan; consult relevant
-sections and record brief paraphrased findings and precise page references when
-available. Do not copy book text, images, fonts, or icons into the repository
-without appropriate rights.
+For copyrighted books, use a legal copy or authorized loan. Record actionable
+findings in your own words in the relevant design page so future contributors
+can apply them without access to the source; identify the source and evidence
+limits without relying on local page references. Do not copy book text, images,
+fonts, or icons into the repository without appropriate rights.
 
 ## Design and interaction checklist
 
@@ -77,9 +80,11 @@ without appropriate rights.
   requirement, not evidence that every Win98 window behaved identically.
 - For property sheets, model pending and committed values separately. OK applies
   pending values and closes; Apply commits without closing; Cancel discards only
-  changes since the last apply. Title-bar close should follow the dialog's
-  documented cancel behavior. Live previews must revert pending values on cancel.
-  Test across tabs and owned dialogs, not just a single control.
+  changes since the last apply. Historical guidance recommends considering a
+  save/discard prompt on title-bar close, rather than treating it as Cancel; the
+  target dialog may differ. Live previews must revert pending values on cancel.
+  Test across tabs and owned dialogs, not just a single control. See
+  `docs/design/windows-and-dialogs.md`.
 - Put sheet-wide commands in the shared command bar; controls that affect only
   one page belong to that page. Confirm actual button order and labels from the
   target application before changing an existing reproduction.
@@ -92,6 +97,9 @@ without appropriate rights.
 - Distinguish mnemonic/access keys from shortcut keys. Menus must be usable by
   keyboard as well as pointer; verify open, navigation, activation, dismissal,
   submenu traversal, disabled items, and focus restoration for the target.
+- Review context-menu selection and command ellipses against
+  `docs/design/menus-and-selection.md`; opening a window alone does not require
+  an ellipsis.
 - In dialogs, verify Tab/Shift+Tab order, arrow navigation within applicable
   groups, visible focus, default action, and Escape. Do not globally intercept
   Enter or arrows when a focused control needs them. Use native semantics and
@@ -120,6 +128,8 @@ without appropriate rights.
   high-contrast/custom themes, whole-pixel positioning, and the project's font
   rules. Avoid introducing extra loads, repeated measurement, or per-icon state
   for values that can be shared on the desktop.
+- Historical dialog-unit measurements depend on font metrics and cannot be
+  copied directly as CSS pixels. See `docs/design/fields-and-inputs.md`.
 
 ### Verification and reporting
 

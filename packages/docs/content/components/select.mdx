@@ -41,9 +41,11 @@ The root. Owns selection state and provides context to the parts. Renders no vis
 | `onOpenChange` | `(open: boolean) => void` | - | Called when the popup opens or closes. |
 | `disabled` | `boolean` | `false` | Disables the trigger and prevents opening. |
 | `name` | `string` | - | Name for the hidden form input. Omit for UI-only selects. |
-| `required` | `boolean` | - | Marks the hidden form input as required. |
+| `required` | `boolean` | - | Adds `required` to the hidden form input when `name` is set. This does not enable native required-field validation. |
 
 ### `SelectTrigger`
+
+Hidden inputs do not participate in browser constraint validation. Validate the selected value yourself, or use `SelectNative` when native required-field validation is needed.
 
 The button that opens the listbox, rendering the Windows 98 arrow affordance. Accepts native `button` props (including `id`, `className`).
 

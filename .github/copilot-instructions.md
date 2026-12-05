@@ -1,4 +1,4 @@
-# Copilot Instructions — @murasaki-io/react98
+# Project Instructions — @murasaki-io/react98
 
 ## Project Shape
 
@@ -80,9 +80,9 @@ When changing docs only (no UI changes), run `pnpm docs:build`, `pnpm docs:embed
 - Keep styling theme-first: use CSS variable-backed utilities such as `bg-(--button-face)` and `text-(--window-text)`.
 - Treat shared theme config as library-owned and theme variable values as consumer-customizable.
 - Pixel-font text in sunken/input-like fields must have left breathing room. Avoid placing text flush against a 1px inset border; prefer at least `pl-2` on native fields or a small inner text offset for list rows.
-- Pixel-font left-edge clipping (the recurring "first glyph shaved ~1px" bug) is a sub-pixel alignment problem, not a padding problem. Root cause and rules are in ADR 0008: (1) snap movable/absolutely-positioned layers to whole pixels — window origins resolve through `round(<position>, 1px)` and drag with integer deltas, and any percentage/fractional origin must be rounded; never add a global scale `transform` to the desktop; (2) don't clip pixel text unless truncation is actually required (use a plain `whitespace-nowrap` span); (3) only when truncation is required, the clipping element itself owns `padding-left` + `overflow-hidden`/ellipsis so the clip rect stays off the glyph. Do not scatter ad-hoc padding/margin on non-clipping wrappers, and do not change global font smoothing.
+- Pixel-font clipping can result from sub-pixel alignment. Snap movable layers to whole logical pixels; avoid clipping unless truncation is required, and let the clipping text element own its left padding. Do not change global font smoothing or add padding to non-clipping wrappers as a workaround. Fit mode intentionally scales the screen; use the coordinate seams in ADR 0013 and verify pixel text at multiple scales and zoom levels. See ADR 0008.
 - The library's global font-size is 11px. Do not override it with arbitrary text sizes (`text-[10px]`, `text-xs`, `text-sm`, etc.) unless the design explicitly requires a different size. Rely on the default to keep typography consistent across the UI.
-- `@murasaki-io/react98/theme.css` is the named source stylesheet export exception: it intentionally resolves to `packages/ui/src/theme.css` for Tailwind CSS v4 consumers. Do not treat it as permission to expose other source files.
+- `@murasaki-io/react98/theme.css`, `@murasaki-io/react98/themes`, and `@murasaki-io/react98/themes/*.css` are the intentional source stylesheet export exceptions. Do not expose other source files without a deliberate API decision.
 
 ## Playground Architecture
 
@@ -139,9 +139,11 @@ This repo uses a single-context domain docs layout. See `docs/agents/domain.md`.
 
 ## Maintaining AI Guidance
 
-Keep this file and `CLAUDE.md` aligned.
+This file is the shared source of project guidance. `CLAUDE.md` and
+`AGENTS.md` are compatibility links to it; keep the links intact and edit this
+file rather than maintaining separate copies.
 
-Update them when stable project conventions change, such as:
+Update it when stable project conventions change, such as:
 
 - package structure
 - build, test, or release workflow

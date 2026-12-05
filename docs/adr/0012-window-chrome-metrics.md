@@ -10,7 +10,9 @@ These are recurring "looks slightly off" bugs. The fix is to make the metrics a 
 
 ## Decision
 
-Window chrome metrics live in the library components, measured against win99.dev, and consumers do not re-set them.
+Window chrome metrics live in the library components, measured against win99.dev,
+and consumers do not re-set them. win99.dev is a third-party browser recreation,
+not evidence of an original Windows 98 measurement.
 
 ### Menu bar
 

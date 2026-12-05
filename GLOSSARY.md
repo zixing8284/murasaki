@@ -49,11 +49,11 @@ A package export contract where published entry points resolve to built artifact
 _Avoid_: Source-root export, public TS source entry
 
 **Theme source stylesheet exception**:
-A named exception to **Dist-only public exports** where `@murasaki-io/react98/theme.css` intentionally resolves to `./src/theme.css` so Tailwind CSS v4 consumers can import the source stylesheet with library-owned theme variables. `@murasaki-io/react98/globals.css` remains the built CSS entry for consumers that want compiled global styles.
+A named exception to **Dist-only public exports** where `@murasaki-io/react98/theme.css`, `@murasaki-io/react98/themes`, and `@murasaki-io/react98/themes/*.css` resolve to source CSS so consumers can import the theme or individual skins. `@murasaki-io/react98/globals.css` remains the built CSS entry for consumers that want compiled global styles.
 _Avoid_: Accidental source export, unrecorded package export drift
 
 **Pixel-font clipping safety**:
-A layout rule for Windows 98 pixel-font text where the element that clips text also keeps a small left inset before the first glyph, preventing fractional device-pixel alignment from dropping the glyph's leftmost column.
+A layout rule for Windows 98 pixel-font text that avoids unnecessary clipping, snaps movable layers to logical pixels, and keeps an inset on any text element that must clip. Fit-mode scaling and device scale can still cause fractional device-pixel alignment and need visual verification.
 _Avoid_: Flush clipped glyph, nested zero-padding overflow clip, font-smoothing workaround
 
 **Cursor ownership split**:

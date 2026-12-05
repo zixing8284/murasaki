@@ -31,6 +31,40 @@ Each part is optional. `ColorPicker` renders a group and supports `value` / `onV
 
 `ColorPickerArea` accepts `x` and `y` channels, and `ColorPickerSlider` accepts a `channel` and an optional orientation (`horizontal` or `vertical`). The supplied gradient backgrounds cover the default HSV and HSL area channels. A different area channel pair may need a custom background.
 
+## Props
+
+### `ColorPicker`
+
+| Prop | Default | Description |
+|------|---------|-------------|
+| `value` | - | Controlled CSS color string, such as `"#008080"`. |
+| `defaultValue` | black | Initial CSS color in uncontrolled mode. |
+| `onValueChange` | - | Receives the formatted color string and change details as the value changes. |
+| `onValueCommit` | - | Receives the formatted color string and commit details when an interaction finishes. |
+| `space` | `'hsv'` | Editing space: `'hsv'`, `'hsl'`, `'srgb'`, or `'oklch'`. |
+| `format` | depends on `space` | Output format; HSV defaults to `'hex'`, other spaces to their CSS format. |
+| `gamut` | `'srgb'` | Output gamut; use `'p3'` for wide gamut or `false` for no gamut constraint. |
+| `name`, `form` | - | Associate the submitted color with a form. |
+| `disabled`, `readOnly` | `false` | Disable interaction, or prevent changes while keeping the parts focusable. Disabled values are not submitted. |
+| `required` | `false` | Marks the picker required; a picker always has a color, so this does not block form submission. |
+
+### Parts
+
+| Export | Key props | Description |
+|--------|-----------|-------------|
+| `ColorPickerArea` | `x`, `y` | Two-channel editing surface; default channels depend on `space`. |
+| `ColorPickerAreaThumb` | div props | Thumb for the area. |
+| `ColorPickerSlider` | `channel`, `orientation` | One-channel slider; orientation defaults to `'horizontal'`. |
+| `ColorPickerSliderThumb` | div props | Thumb for the slider. |
+| `ColorPickerInput` | input props | Accepts a CSS color on Enter or blur; invalid text reverts to the current value. |
+| `ColorPickerSwatch` | div props | Displays the current color. |
+| `ColorPickerSwatches` | div props | Container for preset colors. |
+| `ColorPickerSwatchItem` | `value` | Preset CSS color selected when activated. |
+
 ## Accessibility
 
 Give the picker and its input accessible names. Area and slider thumbs support arrow-key adjustment; preset swatches use listbox keyboard navigation. Window presentation and confirmation are the consumer's responsibility.
+
+## SSR
+
+Keep the initial `value` or `defaultValue`, color space, and format consistent between server and client. In Next.js, components using state or event handlers need a client boundary; see [Use with Next.js](/guides/nextjs).

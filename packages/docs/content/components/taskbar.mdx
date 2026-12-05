@@ -44,4 +44,4 @@ Taskbar primitives do not add global shell shortcuts. Keyboard behavior comes fr
 
 ## SSR
 
-`TaskbarSystemClock` is client-rendered and updates after mount. Use your own stable timestamp if exact server/client text is required.
+`TaskbarSystemClock` reads the current time during rendering, including server rendering, and updates every second after mount. Different times or locales on the server and client can cause a hydration mismatch. For SSR, use a clock with a stable server/client initial value or render the clock only after mount.

@@ -62,7 +62,7 @@ function readExampleSource(name: string): string {
     throw new Error(`[ComponentExample] Cannot find example source for "${name}".`)
   }
 
-  const source = stripUseClient(fs.readFileSync(sourcePath, 'utf-8')).trimEnd()
+  const source = fs.readFileSync(sourcePath, 'utf-8').trimEnd()
   sourceCache.set(name, source)
   return source
 }
@@ -80,10 +80,6 @@ function findExampleSourcePath(directory: string, name: string): string | null {
   }
 
   return null
-}
-
-function stripUseClient(source: string): string {
-  return source.replace(/^\s*(['"])use client\1;?\s*\n/, '')
 }
 
 async function getCompiledSource(source: string): Promise<string> {

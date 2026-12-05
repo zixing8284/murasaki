@@ -1,5 +1,4 @@
-import type { CSSProperties, DragEvent, PointerEvent } from 'react'
-import type { DesktopHandle } from './desktop/desktop'
+import type { CSSProperties, DragEvent } from 'react'
 import { LayerProvider } from '@murasaki-io/react98'
 import { useEffect, useRef, useState } from 'react'
 import { useDesktopFiles } from '../contexts/desktop-files/hooks'
@@ -81,7 +80,6 @@ export function Shell(): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null)
   const [shellInputRoot, setShellInputRoot] = useState<HTMLDivElement | null>(null)
   const startButtonRef = useRef<HTMLButtonElement>(null)
-  const desktopRef = useRef<DesktopHandle>(null)
   const dragDepthRef = useRef(0)
   const [crtEnabled] = useCrtEffect()
   const [crtTuning] = useCrtTuning()
@@ -160,18 +158,8 @@ export function Shell(): React.ReactElement {
     setShowStartMenu(false)
   }
 
-  const handleShellPointerDownCapture = (event: PointerEvent<HTMLDivElement>): void => {
-    const target = event.target as HTMLElement
-    if (target.closest('[data-file-id]'))
-      return
-    if (target.closest('[data-area="desktop"]') && !target.closest('[data-window-frame]'))
-      return
-    desktopRef.current?.clearSelection()
-  }
-
   const handleShowDesktop = (): void => {
     minimizeAll()
-    desktopRef.current?.clearSelection()
     setShowStartMenu(false)
   }
 
@@ -329,7 +317,6 @@ export function Shell(): React.ReactElement {
           ? ` ${wallpaperBgClasses}`
           : ''}${gradientEnabled ? '' : ' [--gradient-active-title:var(--active-title)] [--gradient-inactive-title:var(--inactive-title)]'}`}
         style={screenStyle}
-        onPointerDownCapture={handleShellPointerDownCapture}
       >
         {!isBooted
           ? (
@@ -354,7 +341,7 @@ export function Shell(): React.ReactElement {
                         onDrop={handleDrop}
                       >
                         {/* Mobile shell keeps the active app front-and-center instead of showing desktop icons behind it. */}
-                        {!isMobile && <Desktop ref={desktopRef} />}
+                        {!isMobile && <Desktop />}
 
                         {isDragActive && (
                           <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/30 pointer-events-none">

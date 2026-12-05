@@ -66,12 +66,14 @@ describe('playground icon assets', () => {
 
   it('uses the desktop label colors only when unselected and preserves theme highlights', async () => {
     const screen = await render(
-      <div style={{
-        'color': '#000',
-        '--desktop-icon-label-bg': '#fff',
-        '--hilight': '#804000',
-        '--hilight-text': '#abcdef',
-      } as React.CSSProperties}
+      <div
+        className="group/selection"
+        style={{
+          'color': '#000',
+          '--desktop-icon-label-bg': '#fff',
+          '--hilight': '#804000',
+          '--hilight-text': '#abcdef',
+        } as React.CSSProperties}
       >
         <IconTile
           icon={<span aria-hidden="true">icon</span>}
@@ -79,18 +81,21 @@ describe('playground icon assets', () => {
           selected={false}
           labelBackgroundColor="var(--desktop-icon-label-bg)"
         />
-        <IconTile
-          icon={<span aria-hidden="true">icon</span>}
-          label="Selected item"
-          selected
-          labelBackgroundColor="var(--desktop-icon-label-bg)"
-        />
+        <button type="button" className="group/item">
+          <IconTile
+            icon={<span aria-hidden="true">icon</span>}
+            label="Selected item"
+            selected
+            labelBackgroundColor="var(--desktop-icon-label-bg)"
+          />
+        </button>
       </div>,
     )
     const [unselectedLabel, selectedLabel] = screen.container.querySelectorAll<HTMLElement>('[title]')
     expect(unselectedLabel?.style.backgroundColor).toBe('var(--desktop-icon-label-bg)')
     expect(getComputedStyle(unselectedLabel!).backgroundColor).toBe('rgb(255, 255, 255)')
     expect(getComputedStyle(unselectedLabel!).color).toBe('rgb(0, 0, 0)')
+    await userEvent.click(screen.getByTitle('Selected item'))
     expect(getComputedStyle(selectedLabel!).backgroundColor).toBe('rgb(128, 64, 0)')
     expect(getComputedStyle(selectedLabel!).color).toBe('rgb(171, 205, 239)')
   })

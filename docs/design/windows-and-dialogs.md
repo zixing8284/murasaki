@@ -1,9 +1,26 @@
 # Windows and dialogs
 
-The historical source identified in [the design index](README.md) provides
-guidance for Windows 98 and Windows 2000. The summaries below are design
-recommendations; check the target application before treating them as observed
-Windows 98 behavior.
+These are design recommendations; check the target application before treating
+them as observed Windows 98 behavior.
+
+## Primary windows
+
+- Activating a window makes it the keyboard-input destination and normally
+  brings it and its dependent windows forward. Preserve its previous selection
+  and restore focus when reactivated; activation is not a request to discard
+  the document's selection.
+- Moving or resizing an inactive window activates it. Moving must not itself
+  alter document content. Outline and live redraw can depend on system settings;
+  neither is a universal visual requirement.
+- Minimize hides the primary window but leaves its taskbar representation.
+  Maximize uses the available work area by default and offers Restore in place
+  of Maximize. Restore returns to the previous placement and size. Shell
+  containment beyond this is governed by [ADR 0014](../adr/0014-window-fit-and-dialog-command-bar.md).
+- Closing a primary window closes dependent secondary windows. When pending
+  changes are not automatically saved, offer save, discard, or cancel the
+  close; do not silently discard. The appropriate action depends on the object.
+- Scrolling ordinarily changes the viewport, not the selection or focus. See
+  [scrolling](scrolling-and-feedback.md).
 
 ## Secondary windows
 
@@ -18,8 +35,8 @@ Windows 98 behavior.
   sheet, need not follow a primary window's lifecycle. Check activation and
   focus restoration in each case.
 - Show an owned input dialog near its owner and fully visible on first opening.
-  The historical guide suggests remembering a user's moved position where
-  appropriate, adjusted for display changes; this is not a claim that the
+  Remember a user's moved position where appropriate, adjusted for display
+  changes; this is not a claim that the
   current modal seam persists positions. Desktop containment throughout dragging
   is a project requirement, not a historical assertion.
 - Keep command bars usable at the supported minimum resolution. The project's
@@ -32,8 +49,8 @@ Windows 98 behavior.
   applies and stays open; Cancel discards only changes since the last Apply.
   Place sheet-wide commands outside the pages, and page-specific actions within
   their page.
-- Do not assume the title-bar Close action always means Cancel. The guide
-  recommends considering an apply/discard prompt for pending property changes.
+- Do not assume the title-bar Close action always means Cancel. Consider an
+  apply/discard prompt for pending property changes.
   A prompt can apply, discard, or cancel the close; with no pending changes,
   simply close. Verify the target application before choosing its behavior.
 - A preview may show pending changes, but Cancel must restore any uncommitted
@@ -45,3 +62,18 @@ Windows 98 behavior.
   temporarily become the default; a control needing Enter, such as a multiline
   editor, must retain it. Do not make an irreversible action the default merely
   for convenience.
+
+## Messages
+
+- Use a message box when a condition needs attention or a decision, not as the
+  default for routine status. Identify its originating document or application
+  so the source is clear in a multi-window environment.
+- Offer actions that match the decision: acknowledgment for information,
+  explicit alternatives for a choice, and Cancel only when abandoning the
+  operation can actually be supported. Prefer a safe default for destructive
+  operations. Enable the title-bar close affordance when the message includes a
+  Cancel action.
+- Describe the problem and a practical next step in user-facing terms; don't
+  require the user to infer a solution from an internal error code. Historical
+  icon recommendations are design guidance, not proof of the icon used in
+  every individual Windows 98 message box.

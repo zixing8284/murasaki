@@ -113,6 +113,24 @@ describe('my Documents Explorer', () => {
     await expect.poll(() => getNode(secondCopyPath)).toMatchObject({ textContent: 'test' })
   })
 
+  it('retains the file selection across toolbar focus and clears it on a blank pane click', async () => {
+    const file = await createTestFile()
+    const screen = await render(explorer())
+    await expect.poll(() => screen.container.querySelector(`[data-fs-path="${file.path}"]`)).not.toBeNull()
+    const item = screen.container.querySelector<HTMLElement>(`[data-fs-path="${file.path}"]`)
+    const label = item?.querySelector<HTMLElement>('[title]')
+    const pane = item?.closest<HTMLElement>('div[tabindex="0"]')
+    if (!item || !label || !pane)
+      throw new Error('File item or folder pane not found')
+    await userEvent.click(label)
+    const activeColor = getComputedStyle(label).backgroundColor
+    await userEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(item.getAttribute('data-selected')).toBe('true')
+    expect(getComputedStyle(label).backgroundColor).not.toBe(activeColor)
+    pane.click()
+    await expect.poll(() => item.getAttribute('data-selected')).toBeNull()
+  })
+
   it('opens the Recycle Bin directly and restores an item from its context menu', async () => {
     const file = await createTestFile()
     const recycled = await recycleNode(file.path)

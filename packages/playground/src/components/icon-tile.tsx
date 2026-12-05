@@ -9,8 +9,9 @@ import type { ReactNode } from 'react'
  *   surface behind (desktop / content pane) and deselect.
  * - Long labels truncate with an ellipsis; the selected tile shows the full
  *   label (it wraps to as many lines as needed).
- * - The selected icon is tinted and the label gets the highlight + dotted focus
- *   ring, matching classic Explorer selection.
+ * - Selection is retained independently of focus; the interactive parent is a
+ *   `group/selection` for active highlighting and `group/item` for the
+ *   focused item's outline.
  *
  * The unselected label colour is inherited, so the caller sets it for its
  * surface (the desktop's contrast color or `--window-text` in a window).
@@ -62,7 +63,7 @@ export function IconTile({
     ? 'max-w-18 text-center leading-[1.2] wrap-break-word'
     : 'min-w-0 truncate'
   const labelState = selected
-    ? 'bg-(--hilight) text-(--hilight-text) outline-dotted outline-1 outline-(--hilight-text)'
+    ? 'bg-(--button-face) text-(--button-text) group-focus-within/selection:bg-(--hilight) group-focus-within/selection:text-(--hilight-text) group-focus-within/selection:group-focus-within/item:outline-dotted group-focus-within/selection:group-focus-within/item:outline-1 group-focus-within/selection:group-focus-within/item:outline-(--hilight-text)'
     : ''
 
   return (

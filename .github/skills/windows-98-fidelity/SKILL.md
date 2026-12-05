@@ -32,20 +32,11 @@ beveled visuals.
 5. If the original is unavailable, state what is unknown, make the smallest
    reasonable approximation, and label project-specific behavior as such. Never
    invent exact colors, thresholds, coordinates, or claim a full reproduction
-   from a single screenshot. Cite the source and version in relevant design docs.
+   from a single screenshot. Record the version and evidence limits in relevant
+   design docs, and link accessible references when applicable.
 
 ## Reference map
 
-- **1995, Windows 95/NT:** *The Windows Interface Guidelines for Software Design*,
-  ISBN 9781556156793. [Catalog and restricted lending record](https://archive.org/details/windowsinterface00micr).
-  Useful historical context; not a Windows 98-specific specification.
-- **1999, Windows 98/2000 era:** *Microsoft Windows User Experience*, ISBN
-  9780735605664. [Catalog and restricted lending record](https://archive.org/details/microsoftwindows00micr_0).
-  A user-supplied 2001 PDF titled *Official Guidelines for User Interface
-  Developers and Designers* identifies itself with the work and explicitly
-  covers Windows 98 and 2000; its exact relationship to the printed edition is
-  unverified. The design pages summarize relevant guidance without requiring a
-  local copy. Its recommendations are not proof of a specific application's behavior.
 - **Win32 behavior:** [Dialog keyboard and default processing](https://learn.microsoft.com/en-us/windows/win32/dlgbox/dlgbox-programming-considerations),
   [list-view state](https://learn.microsoft.com/en-us/windows/win32/api/commctrl/nf-commctrl-listview_setitemstate),
   and [property-sheet buttons](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/bb226808(v=vs.85)).
@@ -59,11 +50,9 @@ beveled visuals.
   and [keyboard](https://learn.microsoft.com/en-us/windows/win32/uxguide/inter-keyboard).
   Do not import Windows 7-specific visuals or blanket rules into a 98 replica.
 
-For copyrighted books, use a legal copy or authorized loan. Record actionable
-findings in your own words in the relevant design page so future contributors
-can apply them without access to the source; identify the source and evidence
-limits without relying on local page references. Do not copy book text, images,
-fonts, or icons into the repository without appropriate rights.
+Record actionable findings in your own words in the relevant design page so
+future contributors can apply them independently. Do not copy third-party text,
+images, fonts, or icons into the repository without appropriate rights.
 
 ## Design and interaction checklist
 

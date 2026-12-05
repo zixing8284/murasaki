@@ -11,15 +11,9 @@ example that will drift.
 For source selection, historical evidence, and interaction verification, see
 the [Windows 98 fidelity skill](../../.github/skills/windows-98-fidelity/SKILL.md).
 
-## Historical source
-
-The historical Microsoft guide *Official Guidelines for User Interface
-Developers and Designers* describes applications for Windows 98 and Windows
-2000. It is related to [*Microsoft Windows User Experience* (1999)](https://archive.org/details/microsoftwindows00micr_0);
-the exact relationship to that printed edition is unverified. The design pages
-summarize the relevant guidance in their own words and can be used without a
-local copy of the book. These recommendations are not proof of every
-application's behavior. Do not commit the source without appropriate rights.
+The [interaction model](interaction-model.md) defines shared behavior and
+known implementation gaps. These project rules do not imply that every Windows
+98 application behaved identically; mark approximations and unverified details.
 
 ## Map
 
@@ -30,6 +24,8 @@ application's behavior. Do not commit the source without appropriate rights.
 | Secondary windows and property sheets | [windows-and-dialogs.md](windows-and-dialogs.md), [ADR 0014](../adr/0014-window-fit-and-dialog-command-bar.md), [ADR 0015](../adr/0015-modal-child-windows.md) |
 | Window chrome (menu bar, status bar, resize grip) | [ADR 0012](../adr/0012-window-chrome-metrics.md) |
 | Menus and selection | [menus-and-selection.md](menus-and-selection.md), [ADR 0012](../adr/0012-window-chrome-metrics.md) |
+| Keyboard, focus and transfers | [input-and-transfers.md](input-and-transfers.md) |
+| Scrolling, toolbars and status feedback | [scrolling-and-feedback.md](scrolling-and-feedback.md) |
 | Tree view (indentation, dotted connectors, toggle-less root) | [tree-view.md](tree-view.md) |
 | Pixel-font clipping / whole-pixel snapping | [ADR 0008](../adr/0008-pixel-font-clipping-safety.md) |
 | Scoped floating layers (menus, tooltips, portals) | [ADR 0010](../adr/0010-scoped-layer-roots.md) |

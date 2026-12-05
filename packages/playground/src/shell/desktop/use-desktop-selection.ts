@@ -131,6 +131,8 @@ export function useDesktopSelection({
     if (!start)
       return null
 
+    desktopRef.current?.focus({ preventScroll: true })
+
     const drag = {
       startX: start.x,
       startY: start.y,
@@ -190,6 +192,7 @@ export function useDesktopSelection({
     }
   }, [
     clearDragPreview,
+    desktopRef,
     getDesktopPoint,
     getIconIdsInSelection,
     selectedIconIds,

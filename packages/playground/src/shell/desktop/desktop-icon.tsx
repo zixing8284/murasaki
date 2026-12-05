@@ -79,7 +79,7 @@ export function DesktopIcon({
           role="button"
           tabIndex={0}
           aria-label={label}
-          className="relative cursor-pointer select-none touch-none pointer-events-none text-(--desktop-icon-label-text)"
+          className="group/item relative cursor-pointer select-none touch-none pointer-events-none text-(--desktop-icon-label-text)"
           style={{
             ...(col !== undefined && { gridColumnStart: col }),
             ...(row !== undefined && { gridRowStart: row }),
@@ -88,7 +88,8 @@ export function DesktopIcon({
           data-file-id={id}
           onPointerEnter={onPreload}
           onFocus={onPreload}
-          onContextMenu={() => {
+          onContextMenu={(event) => {
+            event.currentTarget.focus()
             // Right-clicking an unselected icon selects it (Windows behavior),
             // so the context menu acts on a visibly-active target.
             if (!selected)

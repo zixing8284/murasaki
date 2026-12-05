@@ -25,17 +25,16 @@ press is actually on the glyph or label. See
 
 - Long labels **truncate** with an ellipsis when the tile is not selected.
 - The **selected** tile shows the **full** label (it wraps to as many lines as
-  needed) so the name is readable while active.
+  needed) so the name is readable while selected.
 - Desktop unselected labels use white or black text, whichever contrasts better
   with their background: the desktop color with no wallpaper, or the configurable
   label background color with wallpaper. The label background is transparent
   without wallpaper. Explorer labels continue to inherit `--window-text`.
-- Selected labels use the theme's `--hilight` / `--hilight-text`. The standard
-  Windows theme uses navy and white; other themes can choose other colors.
-- The current `IconTile` also draws a dotted outline for every selected tile,
-  even without keyboard focus. This is the current implementation, not a verified
-  Windows 98 rule. Selection and input focus are separate states; verify the
-  target surface's focused and inactive selection before changing this behavior.
+- Selected labels in the focused selection scope use the theme's `--hilight` /
+  `--hilight-text`; inactive selections use `--button-face` / `--button-text`.
+  The focused item alone gets a dotted outline. This is a shared approximation,
+  not a verified account of the Win98 desktop or Explorer. See
+  [menus-and-selection.md](menus-and-selection.md) for the evidence and limits.
 - [Windows chooses black or white based on the desktop color](https://devblogs.microsoft.com/oldnewthing/20040526-00/?p=39173).
   The independent wallpaper label background is a playground extension, so its
   text instead contrasts with that background. The WCAG contrast calculation is

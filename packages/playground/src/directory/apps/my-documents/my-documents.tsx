@@ -46,7 +46,7 @@ import {
   useFileSystem,
   useFolderChildren,
 } from '../../../contexts/file-system'
-import { useProcessActions, useProcessLaunch } from '../../../contexts/process/hooks'
+import { useProcess, useProcessActions, useProcessLaunch } from '../../../contexts/process/hooks'
 import { assetPath } from '../../../lib/asset-path'
 import { ICON } from '../../../lib/icons'
 import { EXPLORER_TOOLBAR_ICONS } from '../../../lib/playground-assets'
@@ -195,6 +195,10 @@ function FolderContent({ children, writable, onContextTarget, onDeselect, onDrop
   const handleContextMenu = (event: React.MouseEvent<HTMLDivElement>): void => {
     const el = (event.target as HTMLElement).closest('[data-fs-path]')
     const path = el?.getAttribute('data-fs-path') ?? null
+    if (el instanceof HTMLElement)
+      el.focus({ preventScroll: true })
+    else
+      event.currentTarget.focus({ preventScroll: true })
     onContextTarget(path)
     event.preventDefault()
     openAt(event.clientX, event.clientY)
@@ -303,6 +307,7 @@ function OperationErrorDialog({ message, onClose }: { message: string, onClose: 
 
 export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
   const { open, title } = useProcessActions()
+  const win = useProcess(windowId)
   const launch = useProcessLaunch(windowId)
   const fs = useFileSystem()
   const allNodes = useAllNodes()
@@ -848,6 +853,7 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
             <FileGrid
               nodes={displayNodes}
               view={view}
+              active={win?.isActive ?? true}
               selectedPath={selectedPath}
               cutPath={fs.clipboard?.operation === 'cut'
                 ? fs.clipboard.path

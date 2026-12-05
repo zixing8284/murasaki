@@ -110,7 +110,7 @@ function IconItem({ node, view, selected, cut, renaming, onSelect, onOpen, onRen
       data-fs-path={node.path}
       data-selected={selected || undefined}
       data-cut={cut || undefined}
-      className={`pointer-events-none text-(--window-text) outline-none ${cut ? 'opacity-50 ' : ''}${tile ? 'self-start ' : ''}${thumbs
+      className={`group/item pointer-events-none text-(--window-text) outline-none ${cut ? 'opacity-50 ' : ''}${tile ? 'self-start ' : ''}${thumbs
         ? 'w-24'
         : large ? 'w-18' : 'w-40 px-1 py-0.5'}`}
       onClick={renaming ? undefined : onSelect}
@@ -201,7 +201,7 @@ function DetailsRow({ node, selected, cut, renaming, onSelect, onOpen, onRenameC
       data-fs-path={node.path}
       data-selected={selected || undefined}
       data-cut={cut || undefined}
-      className={`grid w-full items-center py-px text-left outline-none ${cut ? 'opacity-50' : ''}`}
+      className={`group/item grid w-full items-center py-px text-left outline-none ${cut ? 'opacity-50' : ''}`}
       onClick={renaming ? undefined : onSelect}
       onDoubleClick={renaming ? undefined : onOpen}
       onKeyDown={(event) => {
@@ -216,7 +216,7 @@ function DetailsRow({ node, selected, cut, renaming, onSelect, onOpen, onRenameC
         {renaming
           ? <RenameInput initial={node.name} onCommit={onRenameCommit} onCancel={onRenameCancel} />
           : (
-              <span className={`truncate ${selected ? 'bg-(--hilight) text-(--hilight-text)' : 'text-(--window-text)'}`}>
+              <span className={`truncate ${selected ? 'bg-(--button-face) text-(--button-text) group-focus-within/selection:bg-(--hilight) group-focus-within/selection:text-(--hilight-text) group-focus-within/selection:group-focus-within/item:outline-dotted group-focus-within/selection:group-focus-within/item:outline-1 group-focus-within/selection:group-focus-within/item:outline-(--hilight-text)' : 'text-(--window-text)'}`}>
                 {node.name}
               </span>
             )}
@@ -235,6 +235,7 @@ function DetailsRow({ node, selected, cut, renaming, onSelect, onOpen, onRenameC
 export interface FileGridProps {
   nodes: VfsNode[]
   view: FileGridView
+  active?: boolean
   selectedPath: string | null
   cutPath: string | null
   renamePath: string | null
@@ -249,6 +250,7 @@ export interface FileGridProps {
 export function FileGrid({
   nodes,
   view,
+  active = true,
   selectedPath,
   cutPath,
   renamePath,
@@ -261,7 +263,7 @@ export function FileGrid({
 }: FileGridProps): ReactElement {
   if (view === 'details') {
     return (
-      <div className="min-w-full">
+      <div className={`${active ? 'group/selection ' : ''}min-w-full`}>
         <div style={DETAILS_COLUMNS} className="sticky top-0 z-1 grid h-4.75">
           <DetailsHeaderCell label="Name" sortKey="name" sort={sort} onSort={onSortByColumn} />
           <DetailsHeaderCell label="Size" sortKey="size" sort={sort} onSort={onSortByColumn} align="right" />
@@ -297,7 +299,7 @@ export function FileGrid({
           : 'flex h-full content-start flex-col flex-wrap gap-x-4 p-2'
 
   return (
-    <div className={`bg-(--window) ${containerClass}`}>
+    <div className={`${active ? 'group/selection ' : ''}bg-(--window) ${containerClass}`}>
       {nodes.map(node => (
         <IconItem
           key={node.path}

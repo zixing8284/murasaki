@@ -114,15 +114,34 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
     }
   }, [anchorRef, screenRef])
 
-  // Close on Escape — outside-pointer close is handled by the overlay below.
+  // Portalled submenus carry the same marker as the root menu.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key === 'Escape')
         onClose()
     }
+    const onPointerDown = (event: PointerEvent): void => {
+      if (isMobile || !(event.target instanceof Node))
+        return
+      if (anchorRef.current?.contains(event.target))
+        return
+      if (event.target instanceof Element && event.target.closest('[data-start-menu]'))
+        return
+      onClose()
+    }
+    const onBlur = (): void => {
+      if (!isMobile)
+        onClose()
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+    window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [anchorRef, isMobile, onClose])
 
   const launch = (appId: string): void => {
     open(appId as Parameters<typeof open>[0])
@@ -175,16 +194,8 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
 
   return (
     <>
-      {/* Overlay to close menu on outside click */}
-      <div
-        className="absolute inset-0 z-246"
-        role="presentation"
-        aria-hidden="true"
-        onClick={onClose}
-      />
-
       {/* Menu panel */}
-      <div className="absolute bottom-7.5 left-0 z-247">
+      <div data-start-menu="" className="absolute bottom-7.5 left-0 z-247">
         <div className="min-h-25 w-50 flex flex-row items-stretch">
           {/* Stripe */}
           <div className="bg-linear-to-b from-(--active-title) to-(--gradient-active-title) w-5.25 min-h-fit flex flex-col justify-end pb-4 shadow-(--shadow-raised)">
@@ -205,13 +216,13 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
                 <StartIcon src={ICON.programs} large={bigTop} />
                 Programs
               </MenuSubTrigger>
-              <MenuSubContent boundaryRef={screenRef}>
+              <MenuSubContent data-start-menu="" boundaryRef={screenRef}>
                 <MenuSub>
                   <MenuSubTrigger>
                     <StartIcon src={ICON.accessories} />
                     Accessories
                   </MenuSubTrigger>
-                  <MenuSubContent boundaryRef={screenRef}>
+                  <MenuSubContent data-start-menu="" boundaryRef={screenRef}>
                     {ACCESSORIES.map(app => (
                       <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)}>
                         <StartIcon src={app.icon} />
@@ -247,7 +258,7 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
                 <StartIcon src={ICON.documents} large={bigTop} />
                 Documents
               </MenuSubTrigger>
-              <MenuSubContent boundaryRef={screenRef}>
+              <MenuSubContent data-start-menu="" boundaryRef={screenRef}>
                 {DOCUMENTS.map(app => (
                   <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)}>
                     <StartIcon src={app.icon} />
@@ -261,7 +272,7 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
                 <StartIcon src={ICON.settings} large={bigTop} />
                 Settings
               </MenuSubTrigger>
-              <MenuSubContent boundaryRef={screenRef}>
+              <MenuSubContent data-start-menu="" boundaryRef={screenRef}>
                 {SETTINGS.map(app => (
                   <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)}>
                     <StartIcon src={app.icon} />
@@ -279,7 +290,7 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
                 <StartIcon src={ICON.find} large={bigTop} />
                 Find
               </MenuSubTrigger>
-              <MenuSubContent boundaryRef={screenRef}>
+              <MenuSubContent data-start-menu="" boundaryRef={screenRef}>
                 <MenuItem disabled>
                   <StartIcon src={ICON.findFiles} />
                   Files or Folders…

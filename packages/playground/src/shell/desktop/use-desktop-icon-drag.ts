@@ -132,6 +132,8 @@ export function useDesktopIconDrag({
     if (!iconEl || col === undefined || row === undefined)
       return null
 
+    iconEl.focus({ preventScroll: true })
+
     // The desktop is uniformly scaled by a `transform: scale()` ancestor, so
     // client-space pointer deltas must be divided by the scale to land in the
     // desktop's own logical pixels (grid cells, drag-preview translate).

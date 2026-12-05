@@ -1,27 +1,23 @@
-import type { ChangeEvent, CSSProperties, ReactElement, Ref } from 'react'
+import type { ChangeEvent, CSSProperties, ReactElement } from 'react'
 import type { GridLayout, GridPosition } from '../../contexts/desktop-layout/storage'
 import type { DesktopDragPreview } from './use-desktop-icon-drag'
 import {
   ContextMenu,
   ContextMenuTrigger,
 } from '@murasaki-io/react98'
-import { useCallback, useImperativeHandle, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useDesktopFiles } from '../../contexts/desktop-files/hooks'
 import { CELL_HEIGHT, CELL_WIDTH, COLUMN_GAP, DESKTOP_PADDING, ROW_GAP } from '../../contexts/desktop-layout/context'
 import { resolveDesktopLayout } from '../../contexts/desktop-layout/grid-math'
 import { useDesktopLayout } from '../../contexts/desktop-layout/hooks'
 import { APP_ID } from '../../contexts/process/directory'
-import { useProcessActions } from '../../contexts/process/hooks'
+import { useProcessActions, useProcesses } from '../../contexts/process/hooks'
 import { DesktopContextMenuContent } from './desktop-context-menu'
 import { DesktopIcon } from './desktop-icon'
 import { DESKTOP_LAYER } from './layer-order'
 import { useDesktopGridRows } from './use-desktop-grid-rows'
 import { useDesktopIconEntries } from './use-desktop-icon-entries'
 import { getSelectionBox, SELECTION_THRESHOLD, useDesktopSelection } from './use-desktop-selection'
-
-export interface DesktopHandle {
-  clearSelection: () => void
-}
 
 const gridStyle: CSSProperties = {
   display: 'grid',
@@ -40,10 +36,11 @@ const selectionBoxStyle: CSSProperties = {
   boxSizing: 'border-box',
 }
 
-export function Desktop({ ref }: { ref?: Ref<DesktopHandle> }): ReactElement {
+export function Desktop(): ReactElement {
   const [dragPreview, setDragPreview] = useState<DesktopDragPreview | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const { open } = useProcessActions()
+  const { foregroundId } = useProcesses()
   const { importFiles, refresh } = useDesktopFiles()
   const { positions, gridRef } = useDesktopLayout()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -56,13 +53,6 @@ export function Desktop({ ref }: { ref?: Ref<DesktopHandle> }): ReactElement {
     desktopEl,
     clearDragPreview,
   })
-
-  useImperativeHandle(ref, () => ({
-    clearSelection(): void {
-      setSelectedIconIds([])
-      setDragPreview(null)
-    },
-  }))
 
   const iconEntries = useDesktopIconEntries()
 
@@ -128,7 +118,10 @@ export function Desktop({ ref }: { ref?: Ref<DesktopHandle> }): ReactElement {
         <div
           ref={setGridEl}
           data-area="desktop"
-          className="absolute inset-0"
+          tabIndex={-1}
+          className={`${foregroundId === null
+            ? 'group/selection '
+            : ''}absolute inset-0 outline-none`}
           style={gridStyle}
         >
           {!refreshing && iconEntries.map((entry) => {

@@ -19,9 +19,9 @@ are **separate** gestures:
   child; `ArrowLeft` collapses an expanded branch or moves to the parent. Both
   reuse the row's own disclosure control so the keyboard and pointer paths share
   one toggle path.
-- The historical guide describes Up/Down navigation through visible rows, timed
+- Up/Down navigation through visible rows, timed
   text matching to select a matching item, and numeric-keypad `*` to expand a
-  branch and all descendants. These are review candidates, not claims that the
+  branch and all descendants are review candidates, not claims that the
   current component implements all of them; verify the target Explorer version
   and expected behavior before adding them.
 

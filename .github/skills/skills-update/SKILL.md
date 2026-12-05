@@ -1,8 +1,8 @@
 ---
-agent: agent
+name: skills-update
 description: Force-update all agent skills to their latest versions
+disable-model-invocation: true
 ---
-
 Run the following command to force-update agent skills (bypasses the broken `npx skills update` detection):
 
 ```bash

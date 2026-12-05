@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+### Minor Changes
+
+- 542cd8e: Add composable Windows 98 color picker parts.
+
 ## 0.10.3
 
 ### Patch Changes

@@ -1,4 +1,12 @@
 // @ts-check
+/*
+ * Vercel runs this file as a Node.js server function, not in the browser.
+ * The Playground sends same-origin requests to /api/community/<path>;
+ * vercel.json rewrites them to this handler with <path> in the query string.
+ * The handler forwards allowed requests to COMMUNITY_SERVICE_ORIGIN and
+ * streams the response back, without forwarding cookies in either direction.
+ * GitHub Pages calls the Community service directly; local Vite uses its own proxy.
+ */
 import { request as httpRequest } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import process from 'node:process'
@@ -19,7 +27,7 @@ export default function handler(req, res) {
   const incoming = new URL(req.url ?? '/', 'http://localhost')
   const path = incoming.searchParams.get('path') ?? ''
   incoming.searchParams.delete('path')
-  if (!/^(?:guestbook|chatbot)$/.test(path)) {
+  if (!/^(?:guestbook|chatbot|mail)$/.test(path)) {
     res.writeHead(404)
     res.end()
     return

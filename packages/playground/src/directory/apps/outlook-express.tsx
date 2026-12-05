@@ -12,7 +12,7 @@ import {
   WindowStatusBar,
   WindowStatusBarField,
 } from '@murasaki-io/react98'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useProcessActions } from '../../contexts/process/hooks'
 import { assetPath } from '../../lib/asset-path'
 import { ICON } from '../../lib/icons'
@@ -20,6 +20,120 @@ import { InactiveClickGuard } from '../../shell/window/inactive-click-guard'
 import { DialogWindow } from '../shared/dialog-window'
 
 const DEFAULT_TO = 'zixing8284@gmail.com'
+const API_ORIGIN = import.meta.env.VITE_COMMUNITY_API_ORIGIN?.replace(/\/+$/, '') ?? ''
+const TURNSTILE_SITE_KEY = '0x4AAAAAAGhV7jyYgKgejQ7k'
+
+interface TurnstileApi {
+  render: (container: HTMLElement, options: {
+    'sitekey': string
+    'action': string
+    'size': 'flexible'
+    'callback': (token: string) => void
+    'expired-callback': () => void
+    'error-callback': () => void
+  }) => string
+  reset: (id: string) => void
+  remove: (id: string) => void
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi
+  }
+}
+
+let scriptPromise: Promise<TurnstileApi> | undefined
+
+function loadTurnstile(): Promise<TurnstileApi> {
+  if (window.turnstile)
+    return Promise.resolve(window.turnstile)
+  if (!scriptPromise) {
+    scriptPromise = new Promise<TurnstileApi>((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+      script.async = true
+      script.onload = () => {
+        if (window.turnstile)
+          resolve(window.turnstile)
+        else
+          reject(new Error('Turnstile did not initialize'))
+      }
+      script.onerror = () => {
+        script.remove()
+        reject(new Error('Turnstile script failed to load'))
+      }
+      document.head.appendChild(script)
+    }).catch((error: unknown) => {
+      scriptPromise = undefined
+      throw error
+    })
+  }
+  return scriptPromise
+}
+
+function TurnstileWidget({ onToken, widgetIdRef }: {
+  onToken: (token: string) => void
+  widgetIdRef: React.RefObject<string | null>
+}): ReactElement {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [error, setError] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    let api: TurnstileApi | undefined
+    let id: string | undefined
+    void loadTurnstile().then((loaded) => {
+      if (!active || !containerRef.current)
+        return
+      api = loaded
+      id = loaded.render(containerRef.current, {
+        'sitekey': TURNSTILE_SITE_KEY,
+        'action': 'outlook_mail',
+        'size': 'flexible',
+        'callback': (token) => {
+          setError(false)
+          onToken(token)
+        },
+        'expired-callback': () => onToken(''),
+        'error-callback': () => {
+          onToken('')
+          setError(true)
+        },
+      })
+      widgetIdRef.current = id
+    }).catch((err: unknown) => {
+      console.error('Unable to load Turnstile:', err)
+      if (active)
+        setError(true)
+    })
+    return () => {
+      active = false
+      if (api && id)
+        api.remove(id)
+      widgetIdRef.current = null
+    }
+  }, [attempt, onToken, widgetIdRef])
+
+  return (
+    <div className="shrink-0 bg-(--button-face) px-2 py-1">
+      <div ref={containerRef} />
+      {error && (
+        <div role="alert">
+          Verification unavailable.
+          {' '}
+          <Button onClick={() => {
+            setError(false)
+            setAttempt(value => value + 1)
+          }}
+          >
+            Retry verification
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
 
 function AboutDialog({ onClose }: { onClose: () => void }): ReactElement {
   return (
@@ -56,28 +170,70 @@ function MenuLabel({ menu }: { menu: string }): ReactElement {
 
 export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElement {
   const { close } = useProcessActions()
+  const [replyTo, setReplyTo] = useState('')
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
   const [showAbout, setShowAbout] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [status, setStatus] = useState('')
+  const [token, setToken] = useState('')
+  const widgetIdRef = useRef<string | null>(null)
+  const sendingRef = useRef(false)
 
-  const handleSend = (): void => {
-    const params = new URLSearchParams()
-    if (subject)
-      params.set('subject', subject)
-    if (body)
-      params.set('body', body)
-
-    const queryString = params.toString()
-    const mailtoUrl = `mailto:${DEFAULT_TO}${queryString
-      ? `?${queryString}`
-      : ''}`
-
-    window.open(mailtoUrl, '_blank')
+  const handleSend = async (): Promise<void> => {
+    if (sendingRef.current)
+      return
+    if (!replyTo.trim() || !body.trim()) {
+      setStatus('Enter your email address and a message.')
+      return
+    }
+    if (!token) {
+      setStatus('Complete the verification before sending.')
+      return
+    }
+    sendingRef.current = true
+    setPending(true)
+    setStatus('Sending...')
+    try {
+      const response = await fetch(`${API_ORIGIN}/api/community/mail`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          replyTo,
+          subject,
+          body,
+          turnstileToken: token,
+        }),
+      })
+      if (!response.ok) {
+        setStatus(response.status === 400
+          ? 'Check your email address and message.'
+          : response.status === 403
+            ? 'Verification failed. Please try again.'
+            : response.status === 429
+              ? 'Mail limit reached. Please try again later.'
+              : 'Could not send. Please try again later.')
+        return
+      }
+      setStatus('Message submitted.')
+    }
+    catch {
+      setStatus('Could not send. Check your connection and try again.')
+    }
+    finally {
+      setToken('')
+      if (widgetIdRef.current)
+        window.turnstile?.reset(widgetIdRef.current)
+      sendingRef.current = false
+      setPending(false)
+    }
   }
 
   const handleNew = (): void => {
+    setReplyTo('')
     setSubject('')
     setBody('')
+    setStatus('')
   }
 
   const handleWindowClose = (): void => {
@@ -91,7 +247,7 @@ export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElemen
           <WindowMenuBarMenu value="file">
             <WindowMenuBarTrigger><MenuLabel menu="File" /></WindowMenuBarTrigger>
             <WindowMenuBarContent className="w-36">
-              <MenuItem reserveIconSpace onClick={handleNew}>New</MenuItem>
+              <MenuItem reserveIconSpace disabled={pending} onClick={handleNew}>New</MenuItem>
               <MenuItem reserveIconSpace onClick={handleWindowClose}>Close</MenuItem>
             </WindowMenuBarContent>
           </WindowMenuBarMenu>
@@ -118,11 +274,26 @@ export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElemen
           />
         </div>
         <div className="flex items-center gap-2">
+          <span className="w-12 text-right text-(--window-text) shrink-0">Reply To:</span>
+          <TextBox
+            type="email"
+            value={replyTo}
+            onValueChange={setReplyTo}
+            readOnly={pending}
+            maxLength={254}
+            placeholder="Your email address"
+            aria-label="Reply To"
+            className="flex-1"
+          />
+        </div>
+        <div className="flex items-center gap-2">
           <span className="w-12 text-right text-(--window-text) shrink-0">Subject:</span>
           <TextBox
             type="text"
             value={subject}
             onValueChange={setSubject}
+            readOnly={pending}
+            maxLength={160}
             placeholder="(no subject)"
             aria-label="Subject"
             className="flex-1"
@@ -137,6 +308,8 @@ export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElemen
           multiline
           value={body}
           onValueChange={setBody}
+          readOnly={pending}
+          maxLength={4000}
           placeholder="Write your message here..."
           aria-label="Message body"
           className="size-full"
@@ -145,15 +318,17 @@ export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElemen
 
       <Divider />
 
+      <TurnstileWidget onToken={setToken} widgetIdRef={widgetIdRef} />
+
       <div className="flex items-center justify-end gap-1 bg-(--button-face) px-2 py-1.5 shrink-0">
-        <Button className="px-4" onClick={handleSend}>Send</Button>
+        <Button className="px-4" disabled={pending} onClick={handleSend}>Send</Button>
       </div>
 
       <WindowStatusBar>
-        <WindowStatusBarField className="truncate">
-          {subject
+        <WindowStatusBarField className="truncate" role="status" aria-live="polite">
+          {status || (subject
             ? `Subject: ${subject}`
-            : 'Ready'}
+            : 'Ready')}
         </WindowStatusBarField>
       </WindowStatusBar>
 

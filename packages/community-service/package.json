@@ -12,7 +12,8 @@
     "@neondatabase/serverless": "catalog:",
     "next": "catalog:libs",
     "react": "catalog:libs",
-    "react-dom": "catalog:libs"
+    "react-dom": "catalog:libs",
+    "resend": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:types",

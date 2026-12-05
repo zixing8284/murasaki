@@ -60,3 +60,13 @@ test('rejects paths outside the community API', async () => {
   const response = await fetch(`${proxyUrl}/api/community-proxy?path=..%2Fadmin`)
   assert.equal(response.status, 404)
 })
+
+test('forwards mail submissions to the community service', async () => {
+  const response = await fetch(`${proxyUrl}/api/community-proxy?path=mail`, {
+    method: 'POST',
+    body: '{"body":"hello"}',
+  })
+  const forwarded = await response.json()
+  assert.equal(forwarded.path, '/api/community/mail')
+  assert.equal(forwarded.body, '{"body":"hello"}')
+})

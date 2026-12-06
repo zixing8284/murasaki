@@ -19,7 +19,7 @@ export function MediaPlayerStatusBar({
       <WindowStatusBarField className="truncate">
         {errorMessage ?? currentTrackTitle ?? 'Ready'}
       </WindowStatusBarField>
-      <WindowStatusBarField grow={false} className="w-20">
+      <WindowStatusBarField grow={false} className="min-w-0 truncate">
         {formattedCurrentTime}
         {' '}
         /

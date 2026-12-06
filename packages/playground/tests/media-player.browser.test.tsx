@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { MediaPlayerControls } from '../src/directory/apps/media-player/components/media-player-controls'
+import { MediaPlayerStatusBar } from '../src/directory/apps/media-player/components/media-player-status-bar'
 import { SeekBar } from '../src/directory/apps/media-player/components/seek-bar'
 import { useMediaSession } from '../src/directory/apps/media-player/hooks/use-media-session'
 import {
@@ -136,6 +137,24 @@ function ControlsHarness(): React.JSX.Element {
   )
 }
 
+function StatusBarHarness(): React.JSX.Element {
+  const [longTime, setLongTime] = useState(false)
+  return (
+    <>
+      <button onClick={() => setLongTime(value => !value)}>Change time</button>
+      <div data-testid="status-frame" data-window-frame="" style={{ width: 320 }}>
+        <div data-resize-handle="" />
+        <MediaPlayerStatusBar
+          currentTrackTitle="A video with a long title"
+          errorMessage={null}
+          formattedCurrentTime={longTime ? '12345678901234567890:59' : '123:45'}
+          formattedDuration={longTime ? '12345678901234567890:59' : '123:45'}
+        />
+      </div>
+    </>
+  )
+}
+
 function selectFiles(input: HTMLInputElement, files: File[]): void {
   const transfer = new DataTransfer()
   files.forEach(file => transfer.items.add(file))
@@ -260,6 +279,38 @@ describe('media player', () => {
     expect(onSeek).toHaveBeenLastCalledWith(30)
     await userEvent.keyboard('{End}')
     expect(onSeek).toHaveBeenLastCalledWith(100)
+  })
+
+  it('keeps status time on one line without changing the frame height at any content width', async () => {
+    const screen = await render(<StatusBarHarness />)
+    const frame = screen.getByTestId('status-frame').element() as HTMLElement
+    const status = frame.querySelector<HTMLElement>('[data-window-status-bar]')
+    if (!status || !(status.lastElementChild instanceof HTMLElement))
+      throw new Error('Status time field is missing')
+    const time = status.lastElementChild
+    const initialHeight = frame.getBoundingClientRect().height
+    expect(time.getBoundingClientRect().width).toBeGreaterThan(80)
+    expect(time.scrollWidth).toBe(time.clientWidth)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Change time' }))
+    for (const width of [320, 160, 40]) {
+      frame.style.width = `${width}px`
+      const bounds = frame.getBoundingClientRect()
+      const timeBounds = time.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(time)
+      expect(new Set(Array.from(range.getClientRects(), rect => rect.top)).size).toBe(1)
+      expect(frame.getBoundingClientRect().height).toBe(initialHeight)
+      expect(timeBounds.right).toBeLessThanOrEqual(bounds.right)
+      expect(timeBounds.left).toBeGreaterThanOrEqual(bounds.left)
+      expect(time.scrollWidth).toBeGreaterThan(time.clientWidth)
+      expect(getComputedStyle(time).textOverflow).toBe('ellipsis')
+    }
+
+    await userEvent.click(screen.getByRole('button', { name: 'Change time' }))
+    frame.style.width = '320px'
+    expect(time.scrollWidth).toBe(time.clientWidth)
+    expect(frame.getBoundingClientRect().height).toBe(initialHeight)
   })
 
   it('shows all controls in up to two rows and sizes the time display to its content', async () => {

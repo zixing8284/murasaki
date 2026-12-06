@@ -77,3 +77,6 @@ them as observed Windows 98 behavior.
   require the user to infer a solution from an internal error code. Historical
   icon recommendations are design guidance, not proof of the icon used in
   every individual Windows 98 message box.
+- The playground's Outlook Express uses an owner-modal message for send results,
+  with distinct success and error icons. This is a project-specific approximation,
+  not a verified reproduction of a Windows 98 Outlook Express message.

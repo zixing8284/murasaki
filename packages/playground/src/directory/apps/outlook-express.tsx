@@ -17,6 +17,8 @@ import { useProcessActions } from '../../contexts/process/hooks'
 import { assetPath } from '../../lib/asset-path'
 import { ICON } from '../../lib/icons'
 import { InactiveClickGuard } from '../../shell/window/inactive-click-guard'
+import { ModalWindow } from '../../shell/window/modal-window'
+import { ModalWindowHost } from '../../shell/window/modal-window-host'
 import { DialogWindow } from '../shared/dialog-window'
 
 const DEFAULT_TO = 'zixing8284@gmail.com'
@@ -168,6 +170,42 @@ function MenuLabel({ menu }: { menu: string }): ReactElement {
   )
 }
 
+function SendResultDialog({ result, onClose }: {
+  result: { kind: 'success' | 'error', message: string }
+  onClose: () => void
+}): ReactElement {
+  const okRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    okRef.current?.focus()
+  }, [])
+
+  return (
+    <ModalWindow
+      title="Outlook Express"
+      width={340}
+      height={150}
+      contentClassName="flex flex-col"
+      onClose={onClose}
+    >
+      <div className="flex min-h-0 flex-1 items-start gap-4 overflow-auto p-4">
+        <img
+          src={assetPath(`/icons/msg-${result.kind === 'success'
+            ? 'checked'
+            : 'error'}-32.png`)}
+          alt=""
+          className="size-8 shrink-0 pixelated"
+          draggable={false}
+        />
+        <p>{result.message}</p>
+      </div>
+      <div className="flex shrink-0 justify-center px-3 pb-3">
+        <Button ref={okRef} primary onClick={onClose}>OK</Button>
+      </div>
+    </ModalWindow>
+  )
+}
+
 export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElement {
   const { close } = useProcessActions()
   const [replyTo, setReplyTo] = useState('')
@@ -177,18 +215,30 @@ export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElemen
   const [pending, setPending] = useState(false)
   const [status, setStatus] = useState('')
   const [token, setToken] = useState('')
+  const [result, setResult] = useState<{ kind: 'success' | 'error', message: string } | null>(null)
   const widgetIdRef = useRef<string | null>(null)
   const sendingRef = useRef(false)
+  const sendButtonRef = useRef<HTMLButtonElement>(null)
+
+  const showError = (message: string): void => {
+    setStatus(message)
+    setResult({ kind: 'error', message })
+  }
+
+  const closeResult = (): void => {
+    setResult(null)
+    requestAnimationFrame(() => sendButtonRef.current?.focus())
+  }
 
   const handleSend = async (): Promise<void> => {
     if (sendingRef.current)
       return
     if (!replyTo.trim() || !body.trim()) {
-      setStatus('Enter your email address and a message.')
+      showError('Enter your email address and a message.')
       return
     }
     if (!token) {
-      setStatus('Complete the verification before sending.')
+      showError('Complete the verification before sending.')
       return
     }
     sendingRef.current = true
@@ -206,7 +256,7 @@ export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElemen
         }),
       })
       if (!response.ok) {
-        setStatus(response.status === 400
+        showError(response.status === 400
           ? 'Check your email address and message.'
           : response.status === 403
             ? 'Verification failed. Please try again.'
@@ -216,9 +266,10 @@ export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElemen
         return
       }
       setStatus('Message submitted.')
+      setResult({ kind: 'success', message: 'Your message was submitted. Delivery is not guaranteed.' })
     }
     catch {
-      setStatus('Could not send. Check your connection and try again.')
+      showError('Could not send. Check your connection and try again.')
     }
     finally {
       setToken('')
@@ -241,98 +292,101 @@ export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElemen
   }
 
   return (
-    <div className="relative flex h-full flex-col">
-      <InactiveClickGuard windowId={windowId} className="shrink-0">
-        <WindowMenuBar>
-          <WindowMenuBarMenu value="file">
-            <WindowMenuBarTrigger><MenuLabel menu="File" /></WindowMenuBarTrigger>
-            <WindowMenuBarContent className="w-36">
-              <MenuItem reserveIconSpace disabled={pending} onClick={handleNew}>New</MenuItem>
-              <MenuItem reserveIconSpace onClick={handleWindowClose}>Close</MenuItem>
-            </WindowMenuBarContent>
-          </WindowMenuBarMenu>
-          <WindowMenuBarMenu value="help">
-            <WindowMenuBarTrigger><MenuLabel menu="Help" /></WindowMenuBarTrigger>
-            <WindowMenuBarContent className="w-48">
-              <MenuItem reserveIconSpace onClick={() => setShowAbout(true)}>About Outlook Express</MenuItem>
-            </WindowMenuBarContent>
-          </WindowMenuBarMenu>
-        </WindowMenuBar>
-      </InactiveClickGuard>
+    <ModalWindowHost windowId={windowId}>
+      <div className="relative flex h-full flex-col">
+        <InactiveClickGuard windowId={windowId} className="shrink-0">
+          <WindowMenuBar>
+            <WindowMenuBarMenu value="file">
+              <WindowMenuBarTrigger><MenuLabel menu="File" /></WindowMenuBarTrigger>
+              <WindowMenuBarContent className="w-36">
+                <MenuItem reserveIconSpace disabled={pending} onClick={handleNew}>New</MenuItem>
+                <MenuItem reserveIconSpace onClick={handleWindowClose}>Close</MenuItem>
+              </WindowMenuBarContent>
+            </WindowMenuBarMenu>
+            <WindowMenuBarMenu value="help">
+              <WindowMenuBarTrigger><MenuLabel menu="Help" /></WindowMenuBarTrigger>
+              <WindowMenuBarContent className="w-48">
+                <MenuItem reserveIconSpace onClick={() => setShowAbout(true)}>About Outlook Express</MenuItem>
+              </WindowMenuBarContent>
+            </WindowMenuBarMenu>
+          </WindowMenuBar>
+        </InactiveClickGuard>
 
-      <Divider />
+        <Divider />
 
-      <div className="flex flex-col gap-1 bg-(--button-face) p-2 shrink-0">
-        <div className="flex items-center gap-2">
-          <span className="w-12 text-right text-(--window-text) shrink-0">To:</span>
-          <TextBox
-            type="email"
-            value={DEFAULT_TO}
-            readOnly
-            aria-label="To"
-            className="flex-1"
-          />
+        <div className="flex flex-col gap-1 bg-(--button-face) p-2 shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="w-12 text-right text-(--window-text) shrink-0">To:</span>
+            <TextBox
+              type="email"
+              value={DEFAULT_TO}
+              readOnly
+              aria-label="To"
+              className="flex-1"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-12 text-right text-(--window-text) shrink-0">Reply To:</span>
+            <TextBox
+              type="email"
+              value={replyTo}
+              onValueChange={setReplyTo}
+              readOnly={pending}
+              maxLength={254}
+              placeholder="Your email address"
+              aria-label="Reply To"
+              className="flex-1"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-12 text-right text-(--window-text) shrink-0">Subject:</span>
+            <TextBox
+              type="text"
+              value={subject}
+              onValueChange={setSubject}
+              readOnly={pending}
+              maxLength={160}
+              placeholder="(no subject)"
+              aria-label="Subject"
+              className="flex-1"
+            />
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="w-12 text-right text-(--window-text) shrink-0">Reply To:</span>
+
+        <Divider />
+
+        <div className="flex-1 min-h-0 bg-(--button-face) p-1">
           <TextBox
-            type="email"
-            value={replyTo}
-            onValueChange={setReplyTo}
+            multiline
+            value={body}
+            onValueChange={setBody}
             readOnly={pending}
-            maxLength={254}
-            placeholder="Your email address"
-            aria-label="Reply To"
-            className="flex-1"
+            maxLength={4000}
+            placeholder="Write your message here..."
+            aria-label="Message body"
+            className="size-full"
           />
         </div>
-        <div className="flex items-center gap-2">
-          <span className="w-12 text-right text-(--window-text) shrink-0">Subject:</span>
-          <TextBox
-            type="text"
-            value={subject}
-            onValueChange={setSubject}
-            readOnly={pending}
-            maxLength={160}
-            placeholder="(no subject)"
-            aria-label="Subject"
-            className="flex-1"
-          />
+
+        <Divider />
+
+        <TurnstileWidget onToken={setToken} widgetIdRef={widgetIdRef} />
+
+        <div className="flex items-center justify-end gap-1 bg-(--button-face) px-2 py-1.5 shrink-0">
+          <Button ref={sendButtonRef} className="px-4" disabled={pending} onClick={handleSend}>Send</Button>
         </div>
+
+        <WindowStatusBar>
+          <WindowStatusBarField className="truncate" role="status" aria-live="polite">
+            {status || (subject
+              ? `Subject: ${subject}`
+              : 'Ready')}
+          </WindowStatusBarField>
+        </WindowStatusBar>
+
+        {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
+        {result && <SendResultDialog result={result} onClose={closeResult} />}
       </div>
-
-      <Divider />
-
-      <div className="flex-1 min-h-0 bg-(--button-face) p-1">
-        <TextBox
-          multiline
-          value={body}
-          onValueChange={setBody}
-          readOnly={pending}
-          maxLength={4000}
-          placeholder="Write your message here..."
-          aria-label="Message body"
-          className="size-full"
-        />
-      </div>
-
-      <Divider />
-
-      <TurnstileWidget onToken={setToken} widgetIdRef={widgetIdRef} />
-
-      <div className="flex items-center justify-end gap-1 bg-(--button-face) px-2 py-1.5 shrink-0">
-        <Button className="px-4" disabled={pending} onClick={handleSend}>Send</Button>
-      </div>
-
-      <WindowStatusBar>
-        <WindowStatusBarField className="truncate" role="status" aria-live="polite">
-          {status || (subject
-            ? `Subject: ${subject}`
-            : 'Ready')}
-        </WindowStatusBarField>
-      </WindowStatusBar>
-
-      {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
-    </div>
+    </ModalWindowHost>
   )
 }

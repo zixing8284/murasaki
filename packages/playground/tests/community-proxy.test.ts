@@ -5,7 +5,8 @@ import { createServer } from 'node:http'
 import process from 'node:process'
 // eslint-disable-next-line test/no-import-node-test
 import { after, test } from 'node:test'
-import handler from '../api/community-proxy.js'
+import handler from '../../../api/community-proxy.mjs'
+import playgroundHandler from '../api/community-proxy.js'
 
 const upstream = createServer((request, response) => {
   const chunks: Buffer[] = []
@@ -37,6 +38,10 @@ const proxyUrl = `http://127.0.0.1:${proxyAddress.port}`
 after(() => {
   upstream.close()
   proxy.close()
+})
+
+test('uses the same proxy for repository-root and playground deployments', () => {
+  assert.equal(handler, playgroundHandler)
 })
 
 test('forwards requests, query parameters, bodies and cookies', async () => {

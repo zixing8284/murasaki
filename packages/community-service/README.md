@@ -27,8 +27,11 @@ newest entries; entries within each page are ordered oldest to newest.
 
 ## Vercel
 
-Set the Vercel Playground project's root directory to `packages/playground`.
-That project includes the same-origin API proxy used by the Playground.
+The Vercel Playground project can use either the repository root or
+`packages/playground` as its root directory. Both include the same-origin API
+proxy used by the Playground. A repository-root deployment can keep the build
+command `pnpm ui:build:docs && pnpm play:build` and use
+`packages/playground/dist` as its output directory.
 
 1. Set the service project's root directory to `packages/community-service`.
    Set `DATABASE_URL`, `DEEPSEEK_API_KEY`, `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`,

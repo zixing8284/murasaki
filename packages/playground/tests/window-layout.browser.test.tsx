@@ -1,6 +1,7 @@
 import { ScrollArea, WindowStatusBar, WindowStatusBarField } from '@murasaki-io/react98'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { EntertainmentCenter } from '../src/directory/apps/entertainment/entertainment-center'
 import { Welcome } from '../src/directory/apps/welcome'
 import { ShellInputProvider } from '../src/shell/input/shell-input'
 import { BaseWindow } from '../src/shell/window/base-window'
@@ -29,6 +30,10 @@ vi.mock('../src/contexts/process/hooks', () => ({
     },
     container: null,
   }),
+}))
+
+vi.mock('../src/hooks/use-is-mobile', () => ({
+  useIsMobile: () => false,
 }))
 
 function frame(): HTMLElement {
@@ -98,6 +103,29 @@ describe('window layout', () => {
     expect(getComputedStyle(field).paddingRight).toBe('16px')
     const gripRect = grip.getBoundingClientRect()
     expect(document.elementFromPoint(gripRect.left + 8, gripRect.top + 8)).toBe(grip)
+  })
+
+  it('uses the Game Center status bar for the resize grip', async () => {
+    const screen = await render(
+      <BaseWindow windowId="test" defaultSize={{ width: 320, height: 240 }}>
+        <EntertainmentCenter />
+      </BaseWindow>,
+    )
+    const root = frame()
+    const space = root.querySelector<HTMLElement>('[data-window-grip-space]')!
+    const field = root.querySelector<HTMLElement>('[data-window-status-bar] > div')!
+    const grip = root.querySelector<HTMLElement>('[data-resize-handle]')!
+    expect(field.textContent).toBe('4 games')
+    expect(space.getBoundingClientRect().height).toBe(0)
+    expect(field.getBoundingClientRect().bottom).toBeGreaterThan(grip.getBoundingClientRect().top)
+    expect(getComputedStyle(field).paddingRight).toBe('16px')
+
+    await screen.getByText('Minesweeper', { exact: true }).click()
+    expect(field.textContent).toBe('Minesweeper — double-click to play')
+
+    await screen.getByRole('button', { name: 'Maximize' }).click()
+    expect(root.querySelector('[data-resize-handle]')).toBeNull()
+    expect(space.getBoundingClientRect().height).toBe(0)
   })
 
   it('does not reserve space for fixed windows and preserves auto-sized content', async () => {

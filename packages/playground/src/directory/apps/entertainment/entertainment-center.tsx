@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import type { AppId } from '../../../contexts/process/directory'
+import { WindowStatusBar, WindowStatusBarField } from '@murasaki-io/react98'
 import { useState } from 'react'
 import { IconTile } from '../../../components/icon-tile'
 import { APP_ID } from '../../../contexts/process/directory'
@@ -67,13 +68,13 @@ export function EntertainmentCenter(): ReactElement {
         </div>
       </div>
 
-      <div className="mt-0.5 flex shrink-0 gap-0.5">
-        <div className="flex-1 px-2 py-0.5 text-(--window-text) shadow-(--shadow-status-field)">
+      <WindowStatusBar>
+        <WindowStatusBarField>
           {selected
             ? `${selected.label} — double-click to play`
             : `${GAMES.length} games`}
-        </div>
-      </div>
+        </WindowStatusBarField>
+      </WindowStatusBar>
     </div>
   )
 }

@@ -23,6 +23,11 @@
         "type": "link",
         "name": "fancy-term",
         "url": "https://fancy-term.vercel.app/"
+      },
+      {
+        "type": "link",
+        "name": "murasakiの微博記録",
+        "url": "https://tsubuyaki-eta.vercel.app/"
       }
     ]
   }

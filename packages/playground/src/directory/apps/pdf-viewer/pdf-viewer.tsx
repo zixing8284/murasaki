@@ -8,6 +8,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { getFile, getName } from '../../../contexts/file-system'
 import { useProcessActions, useProcessLaunch } from '../../../contexts/process/hooks'
+import { useLatestFileRequest } from '../../../hooks/use-latest-file-request'
 import { InactiveClickGuard } from '../../../shell/window/inactive-click-guard'
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error'
@@ -21,6 +22,7 @@ export function PdfViewer({ windowId }: ProcessComponentProps): ReactElement {
   const [src, setSrc] = useState<string | null>(null)
   const [loadState, setLoadState] = useState<LoadState>('idle')
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { begin: beginFileRequest, isCurrent: isCurrentFileRequest } = useLatestFileRequest()
   const displayName = currentPath
     ? getName(currentPath)
     : (localFileName ?? 'PDF Viewer')
@@ -48,10 +50,11 @@ export function PdfViewer({ windowId }: ProcessComponentProps): ReactElement {
     if (!currentPath)
       return
     let active = true
+    const request = beginFileRequest()
     let objectUrl: string | null = null
     getFile(currentPath)
       .then((file) => {
-        if (!active)
+        if (!active || !isCurrentFileRequest(request))
           return
         if (!file) {
           setLoadState('error')
@@ -63,8 +66,9 @@ export function PdfViewer({ windowId }: ProcessComponentProps): ReactElement {
         setLoadState('ready')
         setResolvedPath(currentPath)
       })
-      .catch(() => {
-        if (active) {
+      .catch((error) => {
+        if (active && isCurrentFileRequest(request)) {
+          console.error(`Could not open PDF ${currentPath}:`, error)
           setLoadState('error')
           setResolvedPath(currentPath)
         }
@@ -74,13 +78,19 @@ export function PdfViewer({ windowId }: ProcessComponentProps): ReactElement {
       if (objectUrl)
         URL.revokeObjectURL(objectUrl)
     }
-  }, [currentPath])
+  }, [
+    currentPath,
+    beginFileRequest,
+    isCurrentFileRequest,
+    launch?.nonce,
+  ])
 
   const handleOpenLocal = (event: React.ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file)
       return
+    beginFileRequest()
     setSrc((previous) => {
       if (previous?.startsWith('blob:'))
         URL.revokeObjectURL(previous)

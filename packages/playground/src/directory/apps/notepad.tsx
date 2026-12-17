@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { getFile, getName, useFileSystem } from '../../contexts/file-system'
 import { useProcessActions, useProcessLaunch } from '../../contexts/process/hooks'
+import { useLatestFileRequest } from '../../hooks/use-latest-file-request'
 import { InactiveClickGuard } from '../../shell/window/inactive-click-guard'
 
 export function Notepad({ windowId }: ProcessComponentProps): ReactElement {
@@ -26,6 +27,7 @@ export function Notepad({ windowId }: ProcessComponentProps): ReactElement {
   const [text, setText] = useState('')
   const [dirty, setDirty] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { begin: beginFileRequest, isCurrent: isCurrentFileRequest } = useLatestFileRequest()
   const [lastNonce, setLastNonce] = useState(launch?.nonce)
   if (lastNonce !== launch?.nonce && launch?.path) {
     setLastNonce(launch.nonce)
@@ -37,25 +39,39 @@ export function Notepad({ windowId }: ProcessComponentProps): ReactElement {
     if (!path)
       return
     let active = true
+    const request = beginFileRequest()
     getFile(path)
-      .then(file => file?.text() ?? '')
+      .then((file) => {
+        if (!file)
+          throw new Error('File not found')
+        return file.text()
+      })
       .then((content) => {
-        if (!active)
+        if (!active || !isCurrentFileRequest(request))
           return
         setText(content)
         setDirty(false)
       })
-      .catch(() => {})
+      .catch((error) => {
+        if (active && isCurrentFileRequest(request))
+          console.error(`Could not open text file ${path}:`, error)
+      })
     return () => {
       active = false
     }
-  }, [path])
+  }, [
+    path,
+    beginFileRequest,
+    isCurrentFileRequest,
+    launch?.nonce,
+  ])
 
   useEffect(() => {
     title(windowId, `${name} - Notepad`)
   }, [name, title, windowId])
 
   const newDocument = (): void => {
+    beginFileRequest()
     setPath(null)
     setLocalName('Untitled')
     setText('')
@@ -67,10 +83,17 @@ export function Notepad({ windowId }: ProcessComponentProps): ReactElement {
     event.target.value = ''
     if (!file)
       return
+    const request = beginFileRequest()
     setPath(null)
     setLocalName(file.name)
     setDirty(false)
-    void file.text().then(setText)
+    void file.text().then((content) => {
+      if (isCurrentFileRequest(request))
+        setText(content)
+    }).catch((error) => {
+      if (isCurrentFileRequest(request))
+        console.error(`Could not open text file ${file.name}:`, error)
+    })
   }
 
   const save = (): void => {
@@ -110,6 +133,7 @@ export function Notepad({ windowId }: ProcessComponentProps): ReactElement {
           className="size-full"
           value={text}
           onValueChange={(value) => {
+            beginFileRequest()
             setText(value)
             setDirty(true)
           }}

@@ -16,6 +16,7 @@ import {
   listChildren,
 } from '../../../contexts/file-system'
 import { useProcessActions, useProcessLaunch } from '../../../contexts/process/hooks'
+import { useLatestFileRequest } from '../../../hooks/use-latest-file-request'
 import { InactiveClickGuard } from '../../../shell/window/inactive-click-guard'
 
 // Discrete zoom stops (percent) stepped through by the +/- buttons.
@@ -64,6 +65,7 @@ export function ImageViewer({ windowId }: ProcessComponentProps): ReactElement {
   const [zoom, setZoom] = useState<number>(DEFAULT_ZOOM)
   const [fit, setFit] = useState(true)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { begin: beginFileRequest, isCurrent: isCurrentFileRequest } = useLatestFileRequest()
   const src = srcForPath?.path === currentPath
     ? srcForPath.url
     : null
@@ -109,23 +111,32 @@ export function ImageViewer({ windowId }: ProcessComponentProps): ReactElement {
     if (!currentPath)
       return
     let active = true
+    const request = beginFileRequest()
     let objectUrl: string | null = null
     getFile(currentPath)
       .then((file) => {
-        if (!active || !file)
+        if (!active || !isCurrentFileRequest(request) || !file)
           return
         objectUrl = URL.createObjectURL(file)
         setSrcForPath({ path: currentPath, url: objectUrl })
         setZoom(DEFAULT_ZOOM)
         setFit(true)
       })
-      .catch(() => {})
+      .catch((error) => {
+        if (active && isCurrentFileRequest(request))
+          console.error(`Could not open image ${currentPath}:`, error)
+      })
     return () => {
       active = false
       if (objectUrl)
         URL.revokeObjectURL(objectUrl)
     }
-  }, [currentPath])
+  }, [
+    currentPath,
+    beginFileRequest,
+    isCurrentFileRequest,
+    launch?.nonce,
+  ])
 
   const index = useMemo(
     () => (currentPath
@@ -163,6 +174,7 @@ export function ImageViewer({ windowId }: ProcessComponentProps): ReactElement {
     event.target.value = ''
     if (!file)
       return
+    beginFileRequest()
     setSrcForPath((previous) => {
       if (previous?.url?.startsWith('blob:'))
         URL.revokeObjectURL(previous.url)

@@ -13,7 +13,7 @@ export interface DesktopFilesContextValue {
   getFile: (id: string) => Promise<File | null>
   requestOpenInMediaPlayer: (fileId: string) => void
   launchRequest: DesktopFileLaunchRequest | null
-  clearLaunchRequest: () => void
+  clearLaunchRequest: (request: DesktopFileLaunchRequest) => void
   refresh: () => Promise<void>
 }
 

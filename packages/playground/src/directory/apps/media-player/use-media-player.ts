@@ -98,6 +98,8 @@ export interface UseMediaPlayerResult {
   setPlaybackRate: (rate: number) => void
   loadLocalFile: (file: File, options?: { replacePlaylist?: boolean }) => void
   addLocalFiles: (files: File[]) => void
+  cancelImport: () => void
+  reportImportError: (fileName: string, message: string) => void
   removeTrack: (track: Track) => void
   clearPlaylist: () => void
   clearLocalImportError: () => void
@@ -550,6 +552,15 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     loadLocalFiles([file], options)
   }
 
+  const cancelImport = (): void => {
+    localImportSeqRef.current++
+    setImporting(false)
+  }
+
+  const reportImportError = (fileName: string, message: string): void => {
+    setLocalImportError({ fileName, message })
+  }
+
   const releaseTrack = (track: Track): void => {
     for (const url of [track.url, track.artwork]) {
       if (url && objectUrlsRef.current.delete(url))
@@ -595,8 +606,7 @@ export function useMediaPlayer(): UseMediaPlayerResult {
   }
 
   const clearPlaylist = (): void => {
-    localImportSeqRef.current++
-    setImporting(false)
+    cancelImport()
     managerRef.current?.clear()
     for (const url of objectUrlsRef.current)
       URL.revokeObjectURL(url)
@@ -725,6 +735,8 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     setPlaybackRate,
     loadLocalFile,
     addLocalFiles: files => loadLocalFiles(files),
+    cancelImport,
+    reportImportError,
     removeTrack,
     clearPlaylist,
     clearLocalImportError,

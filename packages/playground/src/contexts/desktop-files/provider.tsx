@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { DesktopFileLaunchRequest } from './context'
 import type { DesktopMediaFileEntry } from './storage'
-import { startTransition, useEffect, useState } from 'react'
+import { startTransition, useCallback, useEffect, useState } from 'react'
 import { DesktopFilesContext } from './context'
 import {
   getDesktopMediaFile,
@@ -95,11 +95,13 @@ export function DesktopFilesProvider({ children }: { children: ReactNode }): Rea
     }))
   }
 
-  const clearLaunchRequest = (): void => {
-    setLaunchRequest(null)
-  }
+  const clearLaunchRequest = useCallback((request: DesktopFileLaunchRequest): void => {
+    setLaunchRequest(current => current === request
+      ? null
+      : current)
+  }, [])
 
-  const getFile = async (id: string): Promise<File | null> => {
+  const getFile = useCallback(async (id: string): Promise<File | null> => {
     const file = await getDesktopMediaFile(id)
     if (file) {
       return file
@@ -109,7 +111,7 @@ export function DesktopFilesProvider({ children }: { children: ReactNode }): Rea
       setItems(prev => prev.filter(item => item.id !== id))
     })
     return null
-  }
+  }, [])
 
   const refresh = async (): Promise<void> => {
     const nextItems = await listDesktopMediaFiles()

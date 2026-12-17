@@ -242,13 +242,19 @@ function installFrameMetadataSync(
       observer.observe(titleElement, { childList: true, characterData: true, subtree: true })
 
     return () => {
-      frameWindow.removeEventListener('hashchange', handleNavigation)
-      frameWindow.removeEventListener('popstate', handleNavigation)
-      if (onNavigateStart)
-        frameWindow.removeEventListener('beforeunload', onNavigateStart)
-      restorePushState()
-      restoreReplaceState()
       observer?.disconnect()
+      try {
+        frameWindow.removeEventListener('hashchange', handleNavigation)
+        frameWindow.removeEventListener('popstate', handleNavigation)
+        if (onNavigateStart)
+          frameWindow.removeEventListener('beforeunload', onNavigateStart)
+        restorePushState()
+        restoreReplaceState()
+      }
+      catch (error) {
+        if (!(error instanceof DOMException) || error.name !== 'SecurityError')
+          throw error
+      }
     }
   }
   catch {

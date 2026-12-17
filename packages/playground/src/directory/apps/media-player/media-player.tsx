@@ -3,9 +3,10 @@ import type { ProcessComponentProps } from '../../../contexts/process/types'
 import { useWindowContext } from '@murasaki-io/react98'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDesktopFiles } from '../../../contexts/desktop-files/hooks'
-import { getFile as getVfsFile, getNode as getVfsNode } from '../../../contexts/file-system'
+import { getFile as getVfsFile } from '../../../contexts/file-system'
 import { useProcess, useProcessActions, useProcessLaunch } from '../../../contexts/process/hooks'
 import { useFullscreen } from '../../../hooks/use-fullscreen'
+import { useLatestFileRequest } from '../../../hooks/use-latest-file-request'
 import { LocalMediaFileInput } from './components/local-media-file-input'
 import { MediaDisplay } from './components/media-display'
 import { MediaImportErrorDialog } from './components/media-import-error-dialog'
@@ -28,6 +29,7 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
   const isActiveWindow = processInfo?.isActive ?? false
   const { launchRequest, clearLaunchRequest, getFile } = useDesktopFiles()
   const processLaunch = useProcessLaunch(windowId)
+  const { begin: beginFileRequest, isCurrent: isCurrentFileRequest } = useLatestFileRequest()
   const [showPlaylist, setShowPlaylist] = useState(true)
   const [stretchToFit, setStretchToFit] = useState(false)
   const windowRootRef = useRef<HTMLDivElement>(null)
@@ -105,8 +107,12 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
   }
 
   const loadLocalFileRef = useRef(player.loadLocalFile)
+  const cancelImportRef = useRef(player.cancelImport)
+  const reportImportErrorRef = useRef(player.reportImportError)
   useEffect(() => {
     loadLocalFileRef.current = player.loadLocalFile
+    cancelImportRef.current = player.cancelImport
+    reportImportErrorRef.current = player.reportImportError
   })
 
   useEffect(() => {
@@ -157,28 +163,35 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
     if (!launchRequest)
       return
 
-    let active = true
+    const request = beginFileRequest()
+    cancelImportRef.current()
 
     const loadRequestedFile = async (): Promise<void> => {
-      const file = await getFile(launchRequest.fileId)
-
-      if (!active)
-        return
-
-      if (file) {
-        loadLocalFileRef.current(file, { replacePlaylist: true })
+      try {
+        const file = await getFile(launchRequest.fileId)
+        if (!isCurrentFileRequest(request))
+          return
+        if (file)
+          loadLocalFileRef.current(file, { replacePlaylist: true })
+        else
+          reportImportErrorRef.current('', 'This media file could not be opened.')
       }
-
-      clearLaunchRequest()
+      catch (error) {
+        if (isCurrentFileRequest(request)) {
+          console.error('Could not open desktop media file:', error)
+          reportImportErrorRef.current('', 'This media file could not be opened.')
+        }
+      }
+      finally {
+        clearLaunchRequest(launchRequest)
+      }
     }
 
     void loadRequestedFile()
-
-    return () => {
-      active = false
-    }
   }, [
     clearLaunchRequest,
+    beginFileRequest,
+    isCurrentFileRequest,
     getFile,
     launchRequest,
   ])
@@ -190,20 +203,31 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
     if (!path)
       return
 
-    let active = true
+    const request = beginFileRequest()
+    cancelImportRef.current()
     void (async () => {
-      const node = await getVfsNode(path)
-      if (!active || !node)
-        return
-      const file = await getVfsFile(path)
-      if (active && file)
-        loadLocalFileRef.current(file, { replacePlaylist: true })
+      try {
+        const file = await getVfsFile(path)
+        if (!isCurrentFileRequest(request))
+          return
+        if (file)
+          loadLocalFileRef.current(file, { replacePlaylist: true })
+        else
+          reportImportErrorRef.current(path, 'This media file could not be opened.')
+      }
+      catch (error) {
+        if (isCurrentFileRequest(request)) {
+          console.error(`Could not open media file ${path}:`, error)
+          reportImportErrorRef.current(path, 'This media file could not be opened.')
+        }
+      }
     })()
-
-    return () => {
-      active = false
-    }
-  }, [processLaunch?.nonce, processLaunch?.path])
+  }, [
+    beginFileRequest,
+    isCurrentFileRequest,
+    processLaunch?.nonce,
+    processLaunch?.path,
+  ])
 
   return (
     <div
@@ -215,7 +239,10 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
       <LocalMediaFileInput
         fileInputRef={player.fileInputRef}
         acceptedMediaTypes={player.acceptedMediaTypes}
-        onAddLocalFiles={player.addLocalFiles}
+        onAddLocalFiles={(files) => {
+          beginFileRequest()
+          player.addLocalFiles(files)
+        }}
       />
 
       <MediaPlayerMenuBar
@@ -280,7 +307,10 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
           onPlayTrack={player.playTrack}
           onAdd={player.openFilePicker}
           onRemove={player.removeTrack}
-          onClear={player.clearPlaylist}
+          onClear={() => {
+            beginFileRequest()
+            player.clearPlaylist()
+          }}
         />
       </div>
 

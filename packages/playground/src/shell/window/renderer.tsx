@@ -6,7 +6,6 @@ import appDirectory from '../../contexts/process/directory'
 import { useProcesses } from '../../contexts/process/hooks'
 import { useSystemBusy } from '../../contexts/system-cursor'
 import { useIsMobile } from '../../hooks/use-is-mobile'
-import { Ie2Chrome } from './ie2-chrome'
 import { IframeWindow } from './iframe-window'
 import { RndWindow } from './rnd-window'
 
@@ -79,22 +78,6 @@ function renderProcessWindow(
   const windowConfig = entry?.window
 
   if (windowConfig?.type === 'iframe') {
-    if (windowConfig.chrome === 'ie2') {
-      return (
-        <Ie2Chrome
-          windowId={windowId}
-          src={windowConfig.src}
-          className={windowConfig.className}
-          contentClassName={windowConfig.contentClassName}
-          disableMaximize={windowConfig.disableMaximize || isMobile}
-          disableMinimize={windowConfig.disableMinimize}
-          disableResize={windowConfig.disableResize || isMobile}
-          isMobile={isMobile}
-          mobileVisible={mobileVisible}
-        />
-      )
-    }
-
     return (
       <IframeWindow
         windowId={windowId}

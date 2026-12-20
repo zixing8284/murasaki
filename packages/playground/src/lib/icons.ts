@@ -42,6 +42,7 @@ export const ICON = {
   murasaki: px16x32('murasaki'),
   myComputer: px16x32('my-computer'),
   internetExplorer: px16x32('internet-explorer'),
+  webFile: custom(`${ROOT}/web_file-16.png`, `${ROOT}/web-file-32.png`),
   notepad: px16x32('notepad'),
   displaySettings: px16x32('display-settings'),
   settings: custom(`${ROOT}/settings-16.png`, `${ROOT}/control-panel-32.png`),

@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import type { ProcessComponentProps } from '../../../contexts/process/types'
+import type { Track } from './use-media-player'
 import { useWindowContext } from '@murasaki-io/react98'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDesktopFiles } from '../../../contexts/desktop-files/hooks'
@@ -20,6 +21,20 @@ import { useMediaPlayer } from './use-media-player'
 
 const SEEK_STEP_SECONDS = 5
 
+interface PendingMediaLoad {
+  track: Track
+  phase: 'reading' | 'importing'
+}
+
+function createPendingTrack(id: string, name: string): Track {
+  const fileName = name.split('/').pop() || name
+  return {
+    id,
+    title: fileName.replace(/\.[^.]+$/, ''),
+    url: '',
+  }
+}
+
 export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement | null {
   const player = useMediaPlayer()
   const { seek, togglePlay } = player
@@ -32,16 +47,29 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
   const { begin: beginFileRequest, isCurrent: isCurrentFileRequest } = useLatestFileRequest()
   const [showPlaylist, setShowPlaylist] = useState(true)
   const [stretchToFit, setStretchToFit] = useState(false)
+  const [pendingMedia, setPendingMedia] = useState<PendingMediaLoad | null>(null)
   const windowRootRef = useRef<HTMLDivElement>(null)
   const videoAreaRef = useRef<HTMLDivElement>(null)
   const activeItemRef = useRef<HTMLDivElement>(null)
   const fullscreenContainerRef = useRef<HTMLDivElement>(null)
   const { isFullscreen: isMediaFullscreen, toggle: toggleMediaFullscreen } = useFullscreen(fullscreenContainerRef)
-  const currentTrackId = player.currentTrack?.id
+  const completedPendingMedia = pendingMedia?.phase === 'importing'
+    && !player.importing
+    && (player.currentTrack !== null || player.localImportError !== null)
+  const visiblePendingMedia = completedPendingMedia
+    ? null
+    : pendingMedia
+  const currentTrackId = visiblePendingMedia?.track.id ?? player.currentTrack?.id
   const hasPlayableTrack = player.currentTrack !== null
-  const currentTitle = player.currentTrack
-    ? `${player.currentTrack.title} - ${player.isPlaying ? 'Playing' : 'Paused'}`
-    : 'Media Player'
+  const currentTitle = visiblePendingMedia
+    ? `${visiblePendingMedia.track.title} - Loading`
+    : player.currentTrack
+      ? `${player.currentTrack.title} - ${player.loading
+        ? 'Buffering'
+        : player.isPlaying
+          ? 'Playing'
+          : 'Paused'}`
+      : 'Media Player'
 
   const focusWindowRoot = useCallback((): void => {
     windowRootRef.current?.focus({ preventScroll: true })
@@ -109,10 +137,12 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
   const loadLocalFileRef = useRef(player.loadLocalFile)
   const cancelImportRef = useRef(player.cancelImport)
   const reportImportErrorRef = useRef(player.reportImportError)
+  const clearLocalImportErrorRef = useRef(player.clearLocalImportError)
   useEffect(() => {
     loadLocalFileRef.current = player.loadLocalFile
     cancelImportRef.current = player.cancelImport
     reportImportErrorRef.current = player.reportImportError
+    clearLocalImportErrorRef.current = player.clearLocalImportError
   })
 
   useEffect(() => {
@@ -167,18 +197,31 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
     cancelImportRef.current()
 
     const loadRequestedFile = async (): Promise<void> => {
+      setPendingMedia({
+        track: createPendingTrack(`pending-desktop-${request}`, 'Loading media'),
+        phase: 'reading',
+      })
+      clearLocalImportErrorRef.current()
       try {
         const file = await getFile(launchRequest.fileId)
         if (!isCurrentFileRequest(request))
           return
-        if (file)
+        if (file) {
+          setPendingMedia({
+            track: createPendingTrack(`pending-desktop-${request}`, file.name),
+            phase: 'importing',
+          })
           loadLocalFileRef.current(file, { replacePlaylist: true })
-        else
+        }
+        else {
+          setPendingMedia(null)
           reportImportErrorRef.current('', 'This media file could not be opened.')
+        }
       }
       catch (error) {
         if (isCurrentFileRequest(request)) {
           console.error('Could not open desktop media file:', error)
+          setPendingMedia(null)
           reportImportErrorRef.current('', 'This media file could not be opened.')
         }
       }
@@ -205,19 +248,33 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
 
     const request = beginFileRequest()
     cancelImportRef.current()
+    const pendingTrackId = `pending-explorer-${processLaunch.nonce}`
     void (async () => {
+      setPendingMedia({
+        track: createPendingTrack(pendingTrackId, path),
+        phase: 'reading',
+      })
+      clearLocalImportErrorRef.current()
       try {
         const file = await getVfsFile(path)
         if (!isCurrentFileRequest(request))
           return
-        if (file)
+        if (file) {
+          setPendingMedia({
+            track: createPendingTrack(pendingTrackId, file.name),
+            phase: 'importing',
+          })
           loadLocalFileRef.current(file, { replacePlaylist: true })
-        else
+        }
+        else {
+          setPendingMedia(null)
           reportImportErrorRef.current(path, 'This media file could not be opened.')
+        }
       }
       catch (error) {
         if (isCurrentFileRequest(request)) {
           console.error(`Could not open media file ${path}:`, error)
+          setPendingMedia(null)
           reportImportErrorRef.current(path, 'This media file could not be opened.')
         }
       }
@@ -241,6 +298,7 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
         acceptedMediaTypes={player.acceptedMediaTypes}
         onAddLocalFiles={(files) => {
           beginFileRequest()
+          setPendingMedia(null)
           player.addLocalFiles(files)
         }}
       />
@@ -299,16 +357,33 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
 
         <PlaylistPanel
           visible={showPlaylist && !isMediaFullscreen}
-          playlist={player.playlist}
+          playlist={
+            visiblePendingMedia
+              ? [visiblePendingMedia.track]
+              : player.playlist
+          }
           currentTrackId={currentTrackId}
-          isPlaying={player.isPlaying}
-          loading={player.loading}
+          isPlaying={!visiblePendingMedia && player.isPlaying}
+          loading={visiblePendingMedia ? true : player.loading}
           activeItemRef={activeItemRef}
-          onPlayTrack={player.playTrack}
+          onPlayTrack={(track) => {
+            if (!visiblePendingMedia)
+              player.playTrack(track)
+          }}
           onAdd={player.openFilePicker}
-          onRemove={player.removeTrack}
+          onRemove={(track) => {
+            if (visiblePendingMedia?.track.id === track.id) {
+              beginFileRequest()
+              cancelImportRef.current()
+              setPendingMedia(null)
+            }
+            else {
+              player.removeTrack(track)
+            }
+          }}
           onClear={() => {
             beginFileRequest()
+            setPendingMedia(null)
             player.clearPlaylist()
           }}
         />
@@ -318,10 +393,12 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
         ? null
         : (
             <MediaPlayerStatusBar
-              currentTrackTitle={player.currentTrack?.title}
-              errorMessage={player.errorMessage ?? (player.importing ? 'Checking media files...' : null)}
-              formattedCurrentTime={player.formattedCurrentTime}
-              formattedDuration={player.formattedDuration}
+              currentTrackTitle={visiblePendingMedia?.track.title ?? player.currentTrack?.title}
+              errorMessage={visiblePendingMedia
+                ? null
+                : player.errorMessage ?? (player.importing ? 'Checking media files...' : null)}
+              formattedCurrentTime={visiblePendingMedia ? '00:00' : player.formattedCurrentTime}
+              formattedDuration={visiblePendingMedia ? '00:00' : player.formattedDuration}
             />
           )}
 

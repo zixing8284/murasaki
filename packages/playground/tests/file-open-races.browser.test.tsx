@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   launch: { path: '/first.wav', nonce: 1 } as { path: string, nonce: number } | null,
   getFile: vi.fn<(path: string) => Promise<File | null>>(),
   getDesktopFile: vi.fn<(id: string) => Promise<File | null>>(),
+  title: vi.fn<(windowId: string, title: string) => void>(),
   desktopLaunch: null as { fileId: string, nonce: number } | null,
   clearLaunch: vi.fn(),
 }))
@@ -20,7 +21,7 @@ const state = vi.hoisted(() => ({
 vi.mock('../src/contexts/process/hooks', () => ({
   useProcess: () => ({ isActive: true }),
   useProcessActions: () => ({
-    title: vi.fn(),
+    title: state.title,
     toggleMaximize: vi.fn(),
     close: vi.fn(),
   }),
@@ -110,10 +111,33 @@ beforeEach(() => {
   state.desktopLaunch = null
   state.getFile.mockReset()
   state.getDesktopFile.mockReset()
+  state.title.mockReset()
   state.clearLaunch.mockReset()
 })
 
 describe('file opening races', () => {
+  it('shows an Explorer media file and loading title while its contents are still being read', async () => {
+    const pending = deferred<File | null>()
+    state.getFile.mockReturnValue(pending.promise)
+    const screen = await render(<Harness app="media" />)
+    await expect.poll(() => state.getFile.mock.calls.length).toBe(1)
+
+    await expect.element(screen.getByRole('option')).toHaveTextContent('first')
+    await expect.poll(() => state.title.mock.calls.at(-1)?.[1]).toBe('first - Loading')
+
+    pending.resolve(audioFile('first.wav'))
+    await expect.poll(() => state.title.mock.calls.at(-1)?.[1]).not.toBe('first - Loading')
+
+    const video = screen.container.querySelector('video')
+    if (!video)
+      throw new Error('Media element is missing')
+    video.dispatchEvent(new Event('play'))
+    await expect.poll(() => state.title.mock.calls.at(-1)?.[1]).toBe('first - Playing')
+    video.dispatchEvent(new Event('waiting'))
+    await expect.poll(() => state.title.mock.calls.at(-1)?.[1]).toBe('first - Buffering')
+    await expect.element(screen.getByRole('option')).toHaveTextContent('buffering…')
+  })
+
   it('keeps a local media selection when an earlier Explorer read completes', async () => {
     const pending = deferred<File | null>()
     state.getFile.mockReturnValue(pending.promise)

@@ -206,14 +206,14 @@ export function ImageViewer({ windowId }: ProcessComponentProps): ReactElement {
 
       <div className="m-0.5 min-h-0 flex-1 shadow-(--shadow-border-field)">
         <ScrollArea className="h-full">
-          <div className="flex h-full min-h-full w-full items-center justify-center p-2" style={CHECKER_STYLE}>
+          <div className={`flex min-h-full min-w-full items-center justify-center p-2 ${fit ? 'h-full w-full' : 'h-max w-max'}`} style={CHECKER_STYLE}>
             {src
               ? (
                   <img
                     src={src}
                     alt={name}
                     draggable={false}
-                    className="select-none"
+                    className="shrink-0 select-none"
                     style={scaledStyle}
                     onLoad={(event) => {
                       const image = event.currentTarget

@@ -203,6 +203,61 @@ describe('file opening races', () => {
     }
   })
 
+  it('updates both scrollbars when a local image switches between fit and actual size', async () => {
+    state.launch = null
+    const screen = await render(
+      <div style={{ width: 320, height: 240 }}>
+        <Harness app="image" />
+      </div>,
+    )
+    const file = new File(
+      ['<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="red"/></svg>'],
+      'large.svg',
+      { type: 'image/svg+xml' },
+    )
+    selectFile(screen.getByLabelText('Open image').element() as HTMLInputElement, file)
+    const image = screen.container.querySelector('img')!
+    await expect.poll(() => image.naturalWidth).toBe(1200)
+    await userEvent.click(screen.getByLabelText('Actual size'))
+    await expect.poll(() => screen.container.querySelector('[data-murasaki-vbar]')).not.toBeNull()
+    await expect.poll(() => screen.container.querySelector('[data-murasaki-hbar]')).not.toBeNull()
+    const viewport = screen.container.querySelector<HTMLElement>('[data-murasaki-scrollbar-id]')!
+    expect(image.getBoundingClientRect().width).toBe(1200)
+    expect(image.getBoundingClientRect().left).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().left)
+    expect(image.getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top)
+    viewport.scrollTo(viewport.scrollWidth, viewport.scrollHeight)
+    await expect.poll(() => viewport.scrollLeft).toBe(viewport.scrollWidth - viewport.clientWidth)
+    await expect.poll(() => viewport.scrollTop).toBe(viewport.scrollHeight - viewport.clientHeight)
+    expect(image.getBoundingClientRect().right).toBeLessThanOrEqual(viewport.getBoundingClientRect().right)
+    expect(image.getBoundingClientRect().bottom).toBeLessThanOrEqual(viewport.getBoundingClientRect().bottom)
+    await userEvent.click(screen.getByLabelText('Fit to window'))
+    await expect.poll(() => screen.container.querySelector('[data-murasaki-vbar]')).toBeNull()
+    await expect.poll(() => screen.container.querySelector('[data-murasaki-hbar]')).toBeNull()
+  })
+
+  it.each([
+    [1200, 80, 'h', 'v'],
+    [80, 900, 'v', 'h'],
+  ])('shows only the overflowing scrollbar for a %i × %i image', async (width, height, present, absent) => {
+    state.launch = null
+    const screen = await render(
+      <div style={{ width: 320, height: 240 }}>
+        <Harness app="image" />
+      </div>,
+    )
+    selectFile(screen.getByLabelText('Open image').element() as HTMLInputElement, new File(
+      [`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>`],
+      'image.svg',
+      { type: 'image/svg+xml' },
+    ))
+    await expect.poll(() => screen.container.querySelector('img')?.naturalWidth).toBe(width)
+    await userEvent.click(screen.getByLabelText('Actual size'))
+    await expect.poll(() => screen.container.querySelector(`[data-murasaki-${present}bar]`)).not.toBeNull()
+    expect(screen.container.querySelector(`[data-murasaki-${absent}bar]`)).toBeNull()
+    await userEvent.click(screen.getByLabelText('Fit to window'))
+    await expect.poll(() => screen.container.querySelector(`[data-murasaki-${present}bar]`)).toBeNull()
+  })
+
   it('does not overwrite a newer Notepad edit with an earlier file read', async () => {
     const pending = deferred<File | null>()
     state.getFile.mockReturnValue(pending.promise)

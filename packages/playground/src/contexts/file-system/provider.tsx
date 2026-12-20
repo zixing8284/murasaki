@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import type { CreateFileOptions, FileClipboard, VfsNode } from './types'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { ICON } from '../../lib/icons'
-import { requestPersistentStorage } from '../desktop-files/storage'
+import { useMountEffect } from '../../lib/react/use-mount-effect'
 import { associate } from './associations'
+import { bootFileSystem } from './boot'
 import { FileSystemContext } from './context'
 import {
   createFile as dbCreateFile,
@@ -13,7 +14,6 @@ import {
   renameNode as dbRenameNode,
   restoreNode as dbRestoreNode,
   saveTextFile as dbSaveTextFile,
-  seedIfEmpty,
 } from './db'
 import { isAncestorOrSelf } from './vfs-path'
 
@@ -24,26 +24,18 @@ export function FileSystemProvider({ children }: { children: ReactNode }): React
   const [revision, setRevision] = useState(0)
   const [clipboard, setClipboard] = useState<FileClipboard | null>(null)
 
-  useEffect(() => {
+  useMountEffect(() => {
     let active = true
-    const boot = async (): Promise<void> => {
-      try {
-        await requestPersistentStorage()
-        await seedIfEmpty()
+    void bootFileSystem().then(() => {
+      if (active) {
+        setLoading(false)
+        setRevision(value => value + 1)
       }
-      finally {
-        if (active) {
-          setLoading(false)
-          // Refetch views now that the starter tree is in place.
-          setRevision(value => value + 1)
-        }
-      }
-    }
-    void boot()
+    })
     return () => {
       active = false
     }
-  }, [])
+  })
 
   const bump = (): void => setRevision(value => value + 1)
 

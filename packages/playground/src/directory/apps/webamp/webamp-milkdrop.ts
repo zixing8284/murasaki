@@ -1,31 +1,8 @@
-/**
- * Webamp Milkdrop integration.
- *
- * Lazy-loads `butterchurn.min.js` and (optionally) `butterchurn-presets.min.js`
- * the first time the user opens the Milkdrop window, then drives preset
- * selection and cycling. Mirrors daedalOS's lazy-load behavior.
- *
- * Bug fix tracked here:
- *   - "Milkdrop appears at desktop top-left on first open." Webamp's
- *     unseeded milkdrop position defaults to (0, 0). The loader hook
- *     pre-seeds milkdrop adjacent to main on init via
- *     `computeStackPositions`. This hook additionally repositions
- *     milkdrop adjacent to the *current* main position on every
- *     close→open transition, so opening milkdrop after the user has
- *     moved main still places it sensibly.
- *
- * Preset blacklist:
- *   - The hardcoded `BROKEN_PRESETS` set lives in `functions.ts`.
- *   - Additional preset names are loaded from `sessionStorage` on init
- *     and merged into the selection guard. We do not currently auto-
- *     detect crashing presets at runtime; the storage layer is in place
- *     for a future extension. The static + history-recency guards
- *     already eliminate the most common crash path.
- */
-
+import type { Cancel } from '../../../lib/timing'
 import type { WebampCI, WebampWindowKey } from './functions'
-import { useEffect } from 'react'
 import { PLAYGROUND_STORAGE_KEYS, readJsonStorageItem, writeJsonStorageItem } from '../../../lib/persistence'
+import { useSync } from '../../../lib/react/use-sync'
+import { scheduleFrame, scheduleInterval } from '../../../lib/timing'
 import {
   findMilkdropSpot,
   getButterchurnGlobal,
@@ -59,7 +36,6 @@ function writeBlacklist(blacklist: ReadonlySet<string>): void {
   writeJsonStorageItem('session', PLAYGROUND_STORAGE_KEYS.webampMilkdropBlacklist, arr)
 }
 
-/** Append a preset name to the session-scoped blacklist. */
 export function markPresetBroken(name: string): void {
   const blacklist = readBlacklist()
   if (blacklist.has(name))
@@ -89,12 +65,6 @@ function hasPresets(webamp: WebampCI): boolean {
   return Boolean(webamp.store.getState().milkdrop?.presets?.length)
 }
 
-/**
- * Reposition milkdrop adjacent to (or below) the current main window
- * using the multi-strategy `findMilkdropSpot` helper. Used on
- * close→open transitions so milkdrop never appears at desktop top-left
- * and never naively overlaps the main column with its larger canvas.
- */
 function repositionMilkdropAdjacentToMain(
   webamp: WebampCI,
   host: HTMLElement | null,
@@ -104,7 +74,6 @@ function repositionMilkdropAdjacentToMain(
   if (!main)
     return
   const milkdrop = findMilkdropSpot(main, host)
-  // Only milkdrop in the dispatch — don't disturb playlist/main.
   webamp.store.dispatch({
     absolute: false,
     positions: { milkdrop },
@@ -112,128 +81,121 @@ function repositionMilkdropAdjacentToMain(
   })
 }
 
+function bindMilkdrop(
+  instance: WebampCI,
+  containerRef: { current: HTMLDivElement | null },
+): () => void {
+  let disposed = false
+  let butterchurnLoaded = false
+  let cancelCycle: Cancel | undefined
+  let cancelReposition: Cancel | undefined
+  let lastMilkdropOpen = isWindowOpen(instance, 'milkdrop')
+  const blacklist = readBlacklist()
+
+  const scheduleCycle = (): void => {
+    cancelCycle?.()
+    cancelCycle = scheduleInterval(() => {
+      if (!disposed && isMilkdropLive(instance))
+        dispatchSelectedPreset(instance, blacklist)
+    }, PRESET_CYCLE_MS)
+  }
+
+  const activateExistingPresets = (): boolean => {
+    if (!hasPresets(instance))
+      return false
+    dispatchSelectedPreset(instance, blacklist)
+    scheduleCycle()
+    return true
+  }
+
+  const registerPresets = (): void => {
+    if (activateExistingPresets() || hasBundledMilkdropAssets(instance))
+      return
+    void loadButterchurnPresetsScript()
+      .then(() => {
+        if (disposed)
+          return
+        const presetsObj = getButterchurnPresetsGlobal()
+        if (!presetsObj)
+          return
+        const presets: ButterchurnPreset[] = Object.entries(presetsObj).map(
+          ([name, preset]) => ({ name, preset }),
+        )
+        instance.store.dispatch({ presets, type: 'GOT_BUTTERCHURN_PRESETS' })
+        dispatchSelectedPreset(instance, blacklist)
+        scheduleCycle()
+      })
+      .catch(() => undefined)
+  }
+
+  const ensureButterchurn = (): void => {
+    if (butterchurnLoaded)
+      return
+    if (instance.store.getState().milkdrop?.butterchurn) {
+      butterchurnLoaded = true
+      registerPresets()
+      return
+    }
+    butterchurnLoaded = true
+    void loadButterchurnScript()
+      .then(() => {
+        if (disposed)
+          return
+        const butterchurn = getButterchurnGlobal()
+        if (!butterchurn) {
+          butterchurnLoaded = false
+          return
+        }
+        instance.store.dispatch({ butterchurn, type: 'GOT_BUTTERCHURN' })
+        registerPresets()
+      })
+      .catch(() => {
+        butterchurnLoaded = false
+      })
+  }
+
+  const storeUnsubscribe = instance.store.subscribe(() => {
+    if (disposed)
+      return
+    const milkdropOpen = isWindowOpen(instance, 'milkdrop')
+    if (milkdropOpen && !lastMilkdropOpen) {
+      lastMilkdropOpen = true
+      cancelReposition?.()
+      cancelReposition = scheduleFrame(() => {
+        if (!disposed)
+          repositionMilkdropAdjacentToMain(instance, containerRef.current)
+      })
+      ensureButterchurn()
+      return
+    }
+    lastMilkdropOpen = milkdropOpen
+  })
+
+  const presetsUnsubscribe = instance._actionEmitter.on('GOT_BUTTERCHURN_PRESETS', () => {
+    if (!disposed && isMilkdropLive(instance))
+      activateExistingPresets()
+  })
+
+  const trackUnsubscribe = instance.onTrackDidChange(() => {
+    if (!disposed && isMilkdropLive(instance))
+      dispatchSelectedPreset(instance, blacklist)
+  })
+
+  return () => {
+    disposed = true
+    cancelReposition?.()
+    cancelCycle?.()
+    storeUnsubscribe()
+    presetsUnsubscribe()
+    trackUnsubscribe()
+  }
+}
+
 export function useWebampMilkdrop(
   instance: WebampCI | null,
   containerRef: { current: HTMLDivElement | null },
 ): void {
-  useEffect(() => {
-    if (!instance)
-      return undefined
-
-    let disposed = false
-    let butterchurnLoaded = false
-    let cycleTimerId = 0
-    let repositionFrameId = 0
-    let lastMilkdropOpen = isWindowOpen(instance, 'milkdrop')
-    const blacklist = readBlacklist()
-
-    const scheduleCycle = (): void => {
-      window.clearInterval(cycleTimerId)
-      cycleTimerId = window.setInterval(() => {
-        if (!disposed && isMilkdropLive(instance))
-          dispatchSelectedPreset(instance, blacklist)
-      }, PRESET_CYCLE_MS)
-    }
-
-    const activateExistingPresets = (): boolean => {
-      if (!hasPresets(instance))
-        return false
-      dispatchSelectedPreset(instance, blacklist)
-      scheduleCycle()
-      return true
-    }
-
-    const registerPresets = (): void => {
-      if (activateExistingPresets() || hasBundledMilkdropAssets(instance))
-        return
-      void loadButterchurnPresetsScript()
-        .then(() => {
-          if (disposed)
-            return
-          const presetsObj = getButterchurnPresetsGlobal()
-          if (!presetsObj)
-            return
-          const presets: ButterchurnPreset[] = Object.entries(presetsObj).map(
-            ([name, preset]) => ({ name, preset }),
-          )
-          instance.store.dispatch({ presets, type: 'GOT_BUTTERCHURN_PRESETS' })
-          dispatchSelectedPreset(instance, blacklist)
-          scheduleCycle()
-        })
-        .catch(() => {
-          // Optional file; leave milkdrop empty if missing.
-        })
-    }
-
-    const ensureButterchurn = (): void => {
-      if (butterchurnLoaded)
-        return
-      if (instance.store.getState().milkdrop?.butterchurn) {
-        butterchurnLoaded = true
-        registerPresets()
-        return
-      }
-      butterchurnLoaded = true
-      void loadButterchurnScript()
-        .then(() => {
-          if (disposed)
-            return
-          const butterchurn = getButterchurnGlobal()
-          if (!butterchurn) {
-            butterchurnLoaded = false
-            return
-          }
-          instance.store.dispatch({ butterchurn, type: 'GOT_BUTTERCHURN' })
-          registerPresets()
-        })
-        .catch(() => {
-          butterchurnLoaded = false
-        })
-    }
-
-    // Watch milkdrop open transitions to (a) reposition adjacent to
-    // current main on every close→open, and (b) trigger butterchurn
-    // load on first open.
-    const storeUnsubscribe = instance.store.subscribe(() => {
-      if (disposed)
-        return
-      const milkdropOpen = isWindowOpen(instance, 'milkdrop')
-      if (milkdropOpen && !lastMilkdropOpen) {
-        // Mark the edge before dispatching anything. `subscribe` fires
-        // synchronously for nested dispatches, so if we reposition here
-        // first, the UPDATE_WINDOW_POSITIONS dispatch re-enters this same
-        // callback while `lastMilkdropOpen` is still false and we recurse
-        // until Webamp crashes with a stack overflow.
-        lastMilkdropOpen = true
-        window.cancelAnimationFrame(repositionFrameId)
-        repositionFrameId = window.requestAnimationFrame(() => {
-          if (!disposed)
-            repositionMilkdropAdjacentToMain(instance, containerRef.current)
-        })
-        ensureButterchurn()
-        return
-      }
-      lastMilkdropOpen = milkdropOpen
-    })
-
-    const presetsUnsubscribe = instance._actionEmitter.on('GOT_BUTTERCHURN_PRESETS', () => {
-      if (!disposed && isMilkdropLive(instance))
-        activateExistingPresets()
-    })
-
-    // Advance preset on track change (only if milkdrop is currently live).
-    const trackUnsubscribe = instance.onTrackDidChange(() => {
-      if (!disposed && isMilkdropLive(instance))
-        dispatchSelectedPreset(instance, blacklist)
-    })
-
-    return () => {
-      disposed = true
-      window.cancelAnimationFrame(repositionFrameId)
-      window.clearInterval(cycleTimerId)
-      storeUnsubscribe()
-      presetsUnsubscribe()
-      trackUnsubscribe()
-    }
-  }, [instance, containerRef])
+  useSync(instance, webamp => webamp
+    ? bindMilkdrop(webamp, containerRef)
+    : undefined)
 }

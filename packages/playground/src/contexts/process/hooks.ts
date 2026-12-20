@@ -16,14 +16,6 @@ function useProcessState(): ProcessContextState {
   return ctx
 }
 
-/**
- * Access the full process context — state + actions.
- * Equivalent to daedalOS's `useProcesses()`.
- *
- * Prefer `useProcessActions()` when you only invoke actions: it skips
- * subscribing to the reactive state context and avoids re-renders on
- * unrelated process changes.
- */
 export function useProcesses(): ProcessContextValue {
   const state = useProcessState()
   const actions = useProcessActions()
@@ -33,9 +25,6 @@ export function useProcesses(): ProcessContextValue {
   }
 }
 
-/**
- * Get a single process's state plus derived active/zIndex info.
- */
 export function useProcess(id: string): {
   process: Process
   isActive: boolean
@@ -52,10 +41,6 @@ export function useProcess(id: string): {
   }
 }
 
-/**
- * Get just the action functions — never re-renders on state changes because
- * the actions context value is stable for the provider's lifetime.
- */
 export function useProcessActions(): ProcessContextActions {
   const ctx = use(ProcessActionsContext)
   if (!ctx) {
@@ -64,18 +49,11 @@ export function useProcessActions(): ProcessContextActions {
   return ctx
 }
 
-/**
- * Get the pending file-open request for a process, or null. A window component
- * reads this to load (or reload) the file it was launched with.
- */
 export function useProcessLaunch(id: string): ProcessLaunch | null {
   const { processes } = useProcessState()
   return processes[id]?.launch ?? null
 }
 
-/**
- * Get a flat list of running processes (with PID attached).
- */
 export function useProcessList(): (Process & { id: string })[] {
   const { processes } = useProcessState()
   return Object.entries(processes)

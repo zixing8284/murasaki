@@ -16,6 +16,7 @@ Use these commands regularly:
 ```bash
 pnpm play
 pnpm play:build
+pnpm play:test
 
 pnpm docs:dev
 pnpm docs:build
@@ -30,6 +31,7 @@ pnpm ui:test
 pnpm ui:test:watch
 
 pnpm lint
+pnpm lint:rules:test
 ```
 
 When changing anything under `packages/ui/`, use this order:
@@ -111,9 +113,20 @@ When changing docs only (no UI changes), run `pnpm docs:build`, `pnpm docs:embed
 
 - UI tests run in real Chromium via Vitest + Playwright browser mode.
 - Prefer behavioral assertions over snapshots unless the visual output itself is the contract.
-- React Compiler is enabled in both packages.
-- Never mutate refs during render.
-- For latest-callback refs, update the ref in `useLayoutEffect` or `useEffect`, not during render.
+- React Compiler is enabled in both packages; in the playground a bailout fails the build and tests (`panicThreshold: 'all_errors'`).
+- Never mutate refs during render. In `packages/ui` (not yet under the guardrails), update latest-callback refs in `useLayoutEffect` or `useEffect`; in the playground use `useLatest`.
+
+## Mechanical Guardrails (playground)
+
+Boundaries are enforced by lint, the compiler and tests, not by this file. `pnpm lint` is the contract; each error names its replacement. Full rationale, rule table and layer matrix: `docs/adr/0016-mechanical-guardrails.md`.
+
+- Never do (errors in `packages/playground/src`): raw `useEffect`/`useLayoutEffect`, `setState` in effects or render, `useMemo`/`useCallback`/`memo`, raw timers, `fetch`, `localStorage`/`sessionStorage`/`indexedDB`, comments of any kind, `eslint-disable`, cross-layer or cross-app imports.
+- Reach for instead: derive in render; event handlers; `useSyncExternalStore`; ref callbacks with cleanup; the sanctioned seams in `src/lib/react`, `lib/timing.ts`, `lib/http.ts`, `lib/persistence/`.
+- Layers: `lib` ← `contexts`/`hooks` ← `components` ← `shell` ← `directory`; apps do not import each other (share via `directory/shared`).
+- Put rationale in ADRs or `docs/design`, invariants in lint rules, types or tests; never in comments.
+- When a review or incident exposes a new anti-pattern, add a rule or rule test in `eslint-rules/` with a failing and passing case instead of adding prose here. Do not weaken or exempt a rule to make a change pass; change the design or propose the rule change separately.
+- Prompts state the goal and acceptance bar; the environment states what is impossible. Do not restate enforced rules in prompts.
+- Validate playground changes with `pnpm lint`, `pnpm lint:rules:test`, `pnpm play:test`, `pnpm play:build`.
 
 ## Delivery Conventions
 

@@ -1,20 +1,3 @@
-/**
- * Window position persistence (session-scoped).
- *
- * Stores the last dragged position for singleton windows to sessionStorage so
- * re-opening a window within the same browser session restores the user's
- * chosen placement instead of reverting to the directory default.
- *
- * Only singleton windows are tracked — multi-instance windows use cascade
- * placement, where per-instance persistence would be ambiguous.
- *
- * The position is stored as absolute pixel coords relative to the desktop
- * container, matching the coordinate space `useDraggable` works in.
- * `BaseWindow` already clamps `defaultPosition` to the container bounds on
- * mount, so an out-of-range value (e.g. from a previous smaller screen) is
- * automatically corrected without extra logic here.
- */
-
 import { PLAYGROUND_STORAGE_KEYS, readJsonStorageItem, writeJsonStorageItem } from '../../lib/persistence'
 
 interface StoredPosition {

@@ -1,29 +1,11 @@
-/**
- * Pure helpers and shared types for the Webamp adapter.
- *
- * No React, no DOM mutations, no module-level side effects beyond the
- * declaration of constants. Functions here are unit-testable in isolation
- * and are imported by the focused hooks (`webamp-loader`, `webamp-bounds`,
- * `webamp-milkdrop`, `webamp-persistence`) and by the host component.
- *
- * Mirrors daedalOS's `components/apps/Webamp/functions.ts` shape but
- * scoped to the playground's bordered-desktop layout (which requires a
- * cluster bounds clamp daedalOS does not need — see `webamp-bounds.ts`).
- */
-
 import { assetPath } from '../../../lib/asset-path'
+import { request } from '../../../lib/http'
 import {
   PLAYGROUND_STORAGE_KEYS,
   readJsonStorageItem,
   removeStorageItem,
   writeJsonStorageItem,
 } from '../../../lib/persistence'
-
-// ---------------------------------------------------------------------------
-// Webamp public + private surface we rely on.
-// `_actionEmitter` is technically internal but stable across versions and
-// used the same way by daedalOS for years; keeping it documented here.
-// ---------------------------------------------------------------------------
 
 export interface WebampTrack {
   metaData?: { title?: string, artist?: string }
@@ -80,10 +62,6 @@ export interface WebampUpdateWindowPositionsAction {
   type: 'UPDATE_WINDOW_POSITIONS'
 }
 
-/**
- * Action emitter callback receives the dispatched action object. Returns
- * an unsubscribe function. This is `webamp._actionEmitter.on(...)`.
- */
 export type WebampEmitterUnsubscribe = () => void
 export interface WebampActionEmitter {
   on: (event: string, listener: (action: unknown) => void) => WebampEmitterUnsubscribe
@@ -106,7 +84,6 @@ export interface WebampCI {
     getState: () => WebampState
     subscribe: (listener: () => void) => () => void
   }
-  /** Internal but stable; see comment above. */
   _actionEmitter: WebampActionEmitter
 }
 
@@ -120,10 +97,6 @@ declare global {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
 export const WEBAMP_SCRIPT_SRC = assetPath('/programs/webamp/webamp.bundle.min.js')
 export const WEBAMP_BUTTERCHURN_MODULE_SRC = assetPath('/programs/webamp/webamp.butterchurn-bundle.min.mjs')
 export const BUTTERCHURN_SCRIPT_SRC = assetPath('/programs/webamp/butterchurn.min.js')
@@ -132,31 +105,14 @@ export const BUTTERCHURN_PRESETS_SCRIPT_SRC = assetPath('/programs/webamp/butter
 export const MAIN_WINDOW_SELECTOR = '#main-window'
 export const PLAYLIST_WINDOW_SELECTOR = '#playlist-window'
 
-/** Approximate Webamp window size — matches daedalOS `BASE_WINDOW_SIZE`. */
 export const BASE_WINDOW = { width: 275, height: 116 } as const
 
-/**
- * Conservative size estimate for the Milkdrop visualizer window. Webamp's
- * butterchurn canvas is significantly larger than `BASE_WINDOW` (the
- * generic 275×116 placeholder) and is opaque, so naive adjacent placement
- * using BASE_WINDOW lets it visually cover main/playlist on open. We use
- * this estimate when picking a milkdrop spot so it lands somewhere it
- * does not overlap the main column.
- */
 export const MILKDROP_ESTIMATED_SIZE = { width: 290, height: 200 } as const
 
-/**
- * Constructor `zIndex` passed to Webamp so its body-level context menu
- * portal (z-index = this + 1) paints above every playground window.
- * The host element creates its own stacking context, so this large
- * internal value never escapes to compete with regular windows.
- */
 export const WEBAMP_INTERNAL_Z_INDEX = 1_000_000
 
-/** Preset cycle interval — matches daedalOS. */
 export const PRESET_CYCLE_MS = 20_000
 
-/** Hardcoded broken presets known to crash butterchurn; mirrors daedalOS. */
 export const BROKEN_PRESETS: ReadonlySet<string> = new Set([
   'Flexi - alien fish pond',
   'Geiss - Spiral Artifact',
@@ -251,7 +207,7 @@ function createWebampSkinMuseumQuery(offset: number): string {
 }
 
 async function fetchRandomWinampSkinMuseumUrl(): Promise<string | null> {
-  const response = await fetch(WINAMP_SKIN_MUSEUM_GRAPHQL_URL, {
+  const response = await request(WINAMP_SKIN_MUSEUM_GRAPHQL_URL, {
     body: JSON.stringify({
       query: createWebampSkinMuseumQuery(
         Math.floor(Math.random() * WINAMP_SKIN_MUSEUM_MAX_OFFSET),
@@ -288,17 +244,10 @@ function createRandomWinampSkinMuseumSkin(): WebampSkinOption {
       void fetchRandomWinampSkinMuseumUrl()
         .then((nextUrl) => {
           if (nextUrl) {
-            // Buffer the freshly fetched URL in memory so that the very
-            // next user click on this menu entry resolves to a real skin.
-            // Persistence is intentionally deferred to the `url` getter
-            // (which only fires on actual selection) — otherwise just
-            // hovering the menu would silently overwrite the user's
-            // last-applied random skin and re-randomize on every reopen.
             this.skinUrl = nextUrl
           }
         })
         .catch(() => {
-          // Keep the previous random skin or fallback URL when the museum API fails.
         })
         .finally(() => {
           this.loading = false
@@ -308,10 +257,6 @@ function createRandomWinampSkinMuseumSkin(): WebampSkinOption {
     },
     get url(): string {
       const nextUrl = this.skinUrl || WINAMP_SKIN_MUSEUM_FALLBACK_URL
-      // Webamp reads `url` synchronously when the user clicks this entry
-      // and dispatches `setSkinFromUrl(url)`. Persisting here means the
-      // stored URL only changes on explicit selection, so reopening
-      // Webamp restores exactly what the user last picked.
       writeStoredSkinMuseumUrl(nextUrl)
       noteRandomSkinMuseumUrlAccess(nextUrl)
       return nextUrl
@@ -335,10 +280,6 @@ export const DEFAULT_SKINS: WebampSkinOption[] = [
   createRandomWinampSkinMuseumSkin(),
 ]
 
-// ---------------------------------------------------------------------------
-// Geometry types (used by bounds + position seeding).
-// ---------------------------------------------------------------------------
-
 export interface Size { width: number, height: number }
 export interface Point { x: number, y: number }
 
@@ -358,11 +299,6 @@ export function webampWindowElementId(key: WebampWindowKey): string {
     ? 'main-window'
     : `${key}-window`
 }
-
-// ---------------------------------------------------------------------------
-// Script loaders (idempotent, module-scoped promises so HMR + remounts
-// never trigger a second <script> tag).
-// ---------------------------------------------------------------------------
 
 let webampScriptPromise: Promise<WebampCtor> | null = null
 let butterchurnScriptPromise: Promise<void> | null = null
@@ -508,10 +444,6 @@ export function hasBundledMilkdropAssets(webamp: WebampCI): boolean {
   return Boolean(webamp.options?.__butterchurnOptions || webamp.options?.requireButterchurnPresets)
 }
 
-// ---------------------------------------------------------------------------
-// DOM helpers
-// ---------------------------------------------------------------------------
-
 export function getWebampElement(): HTMLDivElement | null {
   return document.querySelector<HTMLDivElement>('#webamp')
 }
@@ -521,12 +453,6 @@ function haltEvent(event: Event): void {
   event.stopPropagation()
 }
 
-/**
- * Block the browser's default file-drop navigation on the Webamp main
- * and playlist windows. We do not currently route dropped files into
- * Webamp, but without this guard the browser would navigate away when a
- * user drops a file onto the player.
- */
 export function bindWebampDropGuards(webampEl: HTMLDivElement | null): () => void {
   const windows = webampEl
     ? [
@@ -549,11 +475,6 @@ export function bindWebampDropGuards(webampEl: HTMLDivElement | null): () => voi
   }
 }
 
-/**
- * Returns a function that resolves the rendered DOM size of a Webamp
- * sub-window, falling back to `BASE_WINDOW` when the element does not
- * exist (e.g. window is closed). Used by the bounds clamp.
- */
 export function domSizeReader(root: HTMLElement | null): (key: WebampWindowKey) => Size {
   return (key) => {
     const el = root?.querySelector<HTMLElement>(`#${webampWindowElementId(key)}`)
@@ -564,14 +485,6 @@ export function domSizeReader(root: HTMLElement | null): (key: WebampWindowKey) 
   }
 }
 
-// ---------------------------------------------------------------------------
-// Position math
-// ---------------------------------------------------------------------------
-
-/**
- * Centered initial main-window position assuming main + playlist stack
- * vertically. Falls back to viewport size when no host is provided.
- */
 export function centerPosition(host: HTMLElement | null): Point {
   const w = host?.clientWidth ?? window.innerWidth
   const h = host?.clientHeight ?? window.innerHeight
@@ -581,17 +494,6 @@ export function centerPosition(host: HTMLElement | null): Point {
   }
 }
 
-/**
- * Compute positions for the whole Webamp cluster (main, playlist,
- * milkdrop) given the desired main-window position and the host size.
- *
- * Layout:
- *   - Playlist sits directly below main.
- *   - Milkdrop is placed by `findMilkdropSpot` so it does not overlap
- *     the main column (Webamp's milkdrop canvas renders much larger
- *     than `BASE_WINDOW`, so naive adjacent placement would cover the
- *     player on first open).
- */
 export function computeStackPositions(
   main: Point,
   host: HTMLElement | null,
@@ -603,18 +505,6 @@ export function computeStackPositions(
   }
 }
 
-/**
- * Pick a sensible milkdrop position relative to the main column. Uses
- * `MILKDROP_ESTIMATED_SIZE` for fit checks because Webamp's actual
- * canvas size isn't measurable until after React renders the open
- * window. Tried in order:
- *
- *   1. Right of the main column, if it fits horizontally.
- *   2. Left of the main column, if it fits horizontally.
- *   3. Below the playlist, if it fits vertically.
- *   4. Above main, if it fits vertically.
- *   5. Top-right of the host, even if it overflows — never (0, 0).
- */
 export function findMilkdropSpot(
   main: Point,
   host: HTMLElement | null,
@@ -623,37 +513,32 @@ export function findMilkdropSpot(
   const hostH = host?.clientHeight ?? window.innerHeight
   const { width: mdW, height: mdH } = MILKDROP_ESTIMATED_SIZE
   const { width: mainW, height: mainH } = BASE_WINDOW
-  const stackH = mainH * 2 // main + playlist
+  const stackH = mainH * 2
 
-  // 1. Right of main.
   if (main.x + mainW + mdW <= hostW) {
     return {
       x: main.x + mainW,
       y: clampY(main.y, mdH, hostH),
     }
   }
-  // 2. Left of main.
   if (main.x - mdW >= 0) {
     return {
       x: main.x - mdW,
       y: clampY(main.y, mdH, hostH),
     }
   }
-  // 3. Below playlist.
   if (main.y + stackH + mdH <= hostH) {
     return {
       x: clampX(main.x, mdW, hostW),
       y: main.y + stackH,
     }
   }
-  // 4. Above main.
   if (main.y - mdH >= 0) {
     return {
       x: clampX(main.x, mdW, hostW),
       y: main.y - mdH,
     }
   }
-  // 5. Top-right corner — guaranteed non-zero so the user can find and drag it.
   return {
     x: Math.max(0, hostW - mdW),
     y: 0,
@@ -667,10 +552,6 @@ function clampX(x: number, w: number, hostW: number): number {
 function clampY(y: number, h: number, hostH: number): number {
   return Math.max(0, Math.min(y, hostH - h))
 }
-
-// ---------------------------------------------------------------------------
-// Bounds clamp (pure)
-// ---------------------------------------------------------------------------
 
 export function collectOpenWindowRects(
   state: WebampState,
@@ -717,11 +598,6 @@ export function unionBBox(rects: readonly WindowRect[]): BBox | null {
   return { minX, minY, maxX, maxY }
 }
 
-/**
- * Returns the (dx, dy) needed to pull `bbox` back inside `[0, viewport]`.
- * If the bbox is larger than the viewport on an axis, the min side wins
- * so the cluster pins to top/left instead of cutting off bottom/right.
- */
 export function computeClampDelta(bbox: BBox, viewport: Size): Point {
   let dx = 0
   let dy = 0
@@ -746,11 +622,6 @@ export function shiftRects(
   return next
 }
 
-/**
- * Tell Webamp that its effective browser window is the playground
- * desktop host, not the real document viewport. Webamp's own live drag
- * math reads this reducer state, so this is the primary bounds bridge.
- */
 export function dispatchWebampBrowserWindowSize(
   instance: WebampCI,
   host: HTMLElement | null,
@@ -774,12 +645,6 @@ export function dispatchWebampBrowserWindowSize(
   return true
 }
 
-/**
- * Fallback convergence clamp for any window positions that still escape
- * the host. This is intentionally separate from the primary viewport
- * bridge above: live drag should be bounded by Webamp's own state, while
- * this catches resize/race/third-party edge cases after the fact.
- */
 export function clampOpenWindowsToHost(
   instance: WebampCI,
   host: HTMLElement | null,
@@ -787,11 +652,6 @@ export function clampOpenWindowsToHost(
 ): boolean {
   if (!host)
     return false
-  // Guard against the host being hidden (display: none / minimize) —
-  // clientWidth/Height become 0, which would incorrectly push every window
-  // to (0, 0) via computeClampDelta. Skip the clamp until the host is
-  // visible again; positions written to storage are restored on the next
-  // visible-state syncNow pass.
   const hostW = host.clientWidth
   const hostH = host.clientHeight
   if (hostW <= 0 || hostH <= 0)
@@ -814,15 +674,6 @@ export function clampOpenWindowsToHost(
   return true
 }
 
-// ---------------------------------------------------------------------------
-// Milkdrop preset selection (pure)
-// ---------------------------------------------------------------------------
-
-/**
- * Pick a non-broken preset index, avoiding both the static blacklist and
- * the last 5 entries of presetHistory. Returns -1 if no presets exist.
- * Accepts an optional dynamic blacklist (e.g. session-persisted).
- */
 export function pickPresetIndex(
   state: WebampState,
   extraBlacklist: ReadonlySet<string> = new Set<string>(),

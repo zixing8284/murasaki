@@ -14,7 +14,7 @@ function getNetworkSnapshot(): boolean {
 }
 
 function getServerNetworkSnapshot(): boolean {
-  return true // Assume online during SSR
+  return true
 }
 
 export function useNetworkStatus(): boolean {

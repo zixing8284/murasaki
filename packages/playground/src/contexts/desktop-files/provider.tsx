@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import type { DesktopFileLaunchRequest } from './context'
 import type { DesktopMediaFileEntry } from './storage'
-import { startTransition, useCallback, useEffect, useState } from 'react'
+import { startTransition, useState } from 'react'
+import { useMountEffect } from '../../lib/react/use-mount-effect'
 import { DesktopFilesContext } from './context'
 import {
   getDesktopMediaFile,
@@ -11,40 +12,33 @@ import {
   saveDesktopMediaFile,
 } from './storage'
 
+function loadDesktopMedia(): Promise<DesktopMediaFileEntry[] | null> {
+  return requestPersistentStorage()
+    .then(() => listDesktopMediaFiles())
+    .catch(() => null)
+}
+
 export function DesktopFilesProvider({ children }: { children: ReactNode }): React.ReactElement {
   const [items, setItems] = useState<DesktopMediaFileEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [launchRequest, setLaunchRequest] = useState<DesktopFileLaunchRequest | null>(null)
 
-  useEffect(() => {
+  useMountEffect(() => {
     let active = true
-
-    const load = async (): Promise<void> => {
-      try {
-        await requestPersistentStorage()
-        const nextItems = await listDesktopMediaFiles()
-        if (!active) {
-          return
-        }
-
-        setLoading(false)
+    void loadDesktopMedia().then((nextItems) => {
+      if (!active)
+        return
+      setLoading(false)
+      if (nextItems) {
         startTransition(() => {
           setItems(nextItems)
         })
       }
-      catch {
-        if (active) {
-          setLoading(false)
-        }
-      }
-    }
-
-    void load()
-
+    })
     return () => {
       active = false
     }
-  }, [])
+  })
 
   const importFiles = async (incomingFiles: Iterable<File>): Promise<DesktopMediaFileEntry[]> => {
     const allFiles = Array.from(incomingFiles)
@@ -95,13 +89,13 @@ export function DesktopFilesProvider({ children }: { children: ReactNode }): Rea
     }))
   }
 
-  const clearLaunchRequest = useCallback((request: DesktopFileLaunchRequest): void => {
+  const clearLaunchRequest = (request: DesktopFileLaunchRequest): void => {
     setLaunchRequest(current => current === request
       ? null
       : current)
-  }, [])
+  }
 
-  const getFile = useCallback(async (id: string): Promise<File | null> => {
+  const getFile = async (id: string): Promise<File | null> => {
     const file = await getDesktopMediaFile(id)
     if (file) {
       return file
@@ -111,7 +105,7 @@ export function DesktopFilesProvider({ children }: { children: ReactNode }): Rea
       setItems(prev => prev.filter(item => item.id !== id))
     })
     return null
-  }, [])
+  }
 
   const refresh = async (): Promise<void> => {
     const nextItems = await listDesktopMediaFiles()

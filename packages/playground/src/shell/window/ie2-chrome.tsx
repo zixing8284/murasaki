@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode, SyntheticEvent } from 'react'
+import type { Cancel } from '../../lib/timing'
 import {
   Divider,
   MenuItem,
@@ -13,18 +14,20 @@ import {
   WindowStatusBar,
   WindowStatusBarField,
 } from '@murasaki-io/react98'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useProcess, useProcessActions } from '../../contexts/process/hooks'
 import { assetPath } from '../../lib/asset-path'
 import { EXPLORER_TOOLBAR_ICONS, IE_TOOLBAR_ICONS } from '../../lib/playground-assets'
+import { useMountEffect } from '../../lib/react/use-mount-effect'
+import { scheduleTimeout } from '../../lib/timing'
 import { useIframeWindow } from '../iframe/use-iframe-window'
+import { Ie2NavigationContext } from './ie2-navigation'
 import { InactiveClickGuard } from './inactive-click-guard'
 import { RndWindow } from './rnd-window'
 
 const IE_TITLE_SUFFIX = 'Microsoft Internet Explorer'
 const FALLBACK_PAGE_TITLE = 'New Tab - Microsoft Internet Explorer'
 
-/** Keep the loading bar on screen at least this long so instant local loads still animate. */
 const MIN_LOADING_MS = 1200
 
 const ICONS = IE_TOOLBAR_ICONS
@@ -37,14 +40,10 @@ interface Ie2ChromeProps {
   disableMaximize?: boolean
   disableMinimize?: boolean
   disableResize?: boolean
-  /** Force the app into a mobile fullscreen shell instead of a desktop window. */
   isMobile?: boolean
-  /** Keep mounted but hide when this process isn't the mobile-visible one. */
   mobileVisible?: boolean
-  /** Toggle handler for the Favorites toolbar button. When omitted the button is disabled. */
   onFavoritesClick?: () => void
-  /** Renders a sidebar (e.g. Favorites) next to the page. Receives a `navigate` helper. */
-  renderSidebar?: (navigate: (url: string) => void) => ReactNode
+  sidebar?: ReactNode
 }
 
 interface ToolbarButtonProps {
@@ -60,11 +59,6 @@ function resolveIframeSrc(path: string): string {
   return assetPath(path)
 }
 
-/**
- * Decodes percent-encoded sequences (e.g. Chinese characters) so the address
- * bar reads like a real browser's Unicode display. decodeURI preserves reserved
- * delimiters (`/`, `?`, `#`, `&`, …); malformed input falls back to the raw URL.
- */
 function decodeAddressForDisplay(url: string): string {
   try {
     return decodeURI(url)
@@ -75,9 +69,6 @@ function decodeAddressForDisplay(url: string): string {
 }
 
 function displayAddressFromPath(path: string): string {
-  // resolveIframeSrc handles external URLs unchanged and applies the Vite
-  // BASE_URL prefix to local asset paths, giving us a root-relative or
-  // absolute URL that new URL() can then anchor to the real runtime origin.
   return decodeAddressForDisplay(new URL(resolveIframeSrc(path), window.location.href).href)
 }
 
@@ -104,16 +95,14 @@ function internetExplorerTitle(pageTitle: string | undefined): string {
   return `${trimmedTitle}${suffix}`
 }
 
-/** Best-effort title derived from a URL's hostname, for cross-origin pages whose document title cannot be read. */
 function titleFromUrl(url: string): string {
   try {
     const resolved = new URL(resolveIframeSrc(url), window.location.href)
-    // Same-origin pages are local assets; derive no hostname title for them.
     if (resolved.origin === window.location.origin)
       return internetExplorerTitle(undefined)
     return internetExplorerTitle(resolved.hostname)
   }
-  catch { /* invalid URL */ }
+  catch { }
   return internetExplorerTitle(undefined)
 }
 
@@ -123,6 +112,24 @@ function getIframeTitle(iframe: HTMLIFrameElement, fallbackUrl: string): string 
   }
   catch {
     return titleFromUrl(fallbackUrl)
+  }
+}
+
+function assignFrameLocation(iframe: HTMLIFrameElement, target: string): void {
+  try {
+    iframe.contentWindow?.location.assign(target)
+  }
+  catch {
+    iframe.src = target
+  }
+}
+
+function reloadFrame(iframe: HTMLIFrameElement, fallbackSrc: string): void {
+  try {
+    iframe.contentWindow?.location.reload()
+  }
+  catch {
+    iframe.src = fallbackSrc
   }
 }
 
@@ -273,7 +280,7 @@ export function Ie2Chrome({
   isMobile = false,
   mobileVisible = true,
   onFavoritesClick,
-  renderSidebar,
+  sidebar,
 }: Ie2ChromeProps): ReactElement | null {
   const actions = useProcessActions()
   const win = useProcess(windowId)
@@ -281,10 +288,10 @@ export function Ie2Chrome({
   const cleanupMetadataSyncRef = useRef<(() => void) | undefined>(undefined)
   const currentSrcRef = useRef(src)
   const loadingStartRef = useRef<number>(0)
-  const loadingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const cancelLoadingTimerRef = useRef<Cancel | undefined>(undefined)
   const [address, setAddress] = useState(() => displayAddressFromPath(src))
   const [loadingUrl, setLoadingUrl] = useState<string | null>(() => displayAddressFromPath(src))
-  const { iframeRef, iframeLoaded, focusIframe, cancelIframeInteraction, sandbox, referrerPolicy } = useIframeWindow({
+  const { iframeRef, handleIframeLoad: markIframeLoaded, iframeLoaded, focusIframe, cancelIframeInteraction, sandbox, referrerPolicy } = useIframeWindow({
     windowId,
   })
 
@@ -293,9 +300,6 @@ export function Ie2Chrome({
     iframeRef(el)
   }
 
-  // Synchronously applies pointer-events: none at drag/resize start — before
-  // React re-renders — preventing the iframe from swallowing mousemove events
-  // during the first frame of the interaction.
   const handleInteractionChange = (active: boolean): void => {
     if (iframeElementRef.current) {
       iframeElementRef.current.style.pointerEvents = active ? 'none' : ''
@@ -307,18 +311,17 @@ export function Ie2Chrome({
     actions.title(windowId, getIframeTitle(iframe, currentSrcRef.current))
   }
 
-  // Show the loading bar and record when loading began.
+  const cancelLoadingTimer = (): void => {
+    cancelLoadingTimerRef.current?.()
+    cancelLoadingTimerRef.current = undefined
+  }
+
   const beginLoading = (url: string): void => {
-    if (loadingTimerRef.current !== undefined) {
-      clearTimeout(loadingTimerRef.current)
-      loadingTimerRef.current = undefined
-    }
+    cancelLoadingTimer()
     loadingStartRef.current = Date.now()
     setLoadingUrl(url)
   }
 
-  // Hide the loading bar, but keep it visible for at least MIN_LOADING_MS so
-  // instant local navigations still show a perceptible progress animation.
   const endLoading = (): void => {
     const elapsed = Date.now() - loadingStartRef.current
     const remaining = MIN_LOADING_MS - elapsed
@@ -326,10 +329,9 @@ export function Ie2Chrome({
       setLoadingUrl(null)
       return
     }
-    if (loadingTimerRef.current !== undefined)
-      clearTimeout(loadingTimerRef.current)
-    loadingTimerRef.current = setTimeout(() => {
-      loadingTimerRef.current = undefined
+    cancelLoadingTimer()
+    cancelLoadingTimerRef.current = scheduleTimeout(() => {
+      cancelLoadingTimerRef.current = undefined
       setLoadingUrl(null)
     }, remaining)
   }
@@ -337,21 +339,16 @@ export function Ie2Chrome({
   const handleIframeLoad = (event: SyntheticEvent<HTMLIFrameElement>): void => {
     const iframe = event.currentTarget
 
+    markIframeLoaded()
     endLoading()
     cleanupMetadataSyncRef.current?.()
     syncFrameMetadata(iframe)
-    // onNavigateStart fires on same-origin beforeunload to show the loading bar
-    // before the new page arrives; cross-origin navigations stay at "Done"
     const onNavigateStart = (): void => {
       beginLoading(getIframeAddress(iframe, currentSrcRef.current))
     }
     cleanupMetadataSyncRef.current = installFrameMetadataSync(iframe, () => syncFrameMetadata(iframe), onNavigateStart)
   }
 
-  // Navigate the embedded page and eagerly sync the address bar, window title,
-  // and taskbar running-task label. The load handler later reconciles with the
-  // real document title once the page settles (same-origin) or keeps the
-  // hostname-derived title (cross-origin).
   const navigateTo = (url: string): void => {
     const iframe = iframeElementRef.current
     if (!iframe)
@@ -364,12 +361,7 @@ export function Ie2Chrome({
     actions.title(windowId, titleFromUrl(url))
 
     const target = resolveIframeSrc(url)
-    try {
-      iframe.contentWindow?.location.assign(target)
-    }
-    catch {
-      iframe.src = target
-    }
+    assignFrameLocation(iframe, target)
   }
 
   const handleHome = (): void => {
@@ -381,25 +373,17 @@ export function Ie2Chrome({
     if (!iframe)
       return
 
-    try {
-      iframe.contentWindow?.location.reload()
-    }
-    catch {
-      iframe.src = resolveIframeSrc(currentSrcRef.current)
-    }
+    reloadFrame(iframe, resolveIframeSrc(currentSrcRef.current))
   }
 
-  useEffect(() => {
+  useMountEffect(() => {
     loadingStartRef.current = Date.now()
     return () => {
       cleanupMetadataSyncRef.current?.()
       cleanupMetadataSyncRef.current = undefined
-      if (loadingTimerRef.current !== undefined) {
-        clearTimeout(loadingTimerRef.current)
-        loadingTimerRef.current = undefined
-      }
+      cancelLoadingTimer()
     }
-  }, [])
+  })
 
   if (!win)
     return null
@@ -545,7 +529,7 @@ export function Ie2Chrome({
       </InactiveClickGuard>
 
       <div className="flex flex-1 min-h-0 min-w-0">
-        {renderSidebar?.(navigateTo)}
+        <Ie2NavigationContext value={navigateTo}>{sidebar}</Ie2NavigationContext>
         <div
           className="relative flex-1 min-h-0 bg-(--window) overscroll-contain touch-none"
           onPointerDown={(event) => {

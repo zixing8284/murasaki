@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useProcessActions } from '../../../contexts/process/hooks'
 import { assetPath } from '../../../lib/asset-path'
 import { didResetComplete, resetPlaygroundData } from '../../../lib/persistence'
+import { scheduleTimeout } from '../../../lib/timing'
 
 const CLEAR_CACHE_ICON = '/icons/folder-my-docs-32.png'
 const WARNING_ICON = '/icons/no-entry-16.png'
@@ -61,7 +62,7 @@ export function Settings({ windowId }: ProcessComponentProps): React.ReactElemen
     const result = await resetPlaygroundData()
     const complete = didResetComplete(result)
     setStatus(resetResultMessage(complete))
-    window.setTimeout(() => window.location.reload(), 500)
+    scheduleTimeout(() => window.location.reload(), 500)
   }
 
   return (

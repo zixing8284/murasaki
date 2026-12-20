@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { AppId } from '../../contexts/process/directory'
 import type { ProcessWindowPosition } from '../../contexts/process/types'
-import { useCallback, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import directory from '../../contexts/process/directory'
 import { useProcessActions, useProcesses } from '../../contexts/process/hooks'
 import { useShellWindowInteraction } from '../input/use-shell-window-interaction'
@@ -17,19 +17,12 @@ interface RndWindowProps {
   disableMaximize?: boolean
   disableMinimize?: boolean
   disableResize?: boolean
-  /** Size the frame to wrap `contentSize` instead of `defaultSize`. */
   autoSize?: boolean
-  /** Reported content dimensions used when `autoSize` is set. */
   contentSize?: { width: number, height: number } | null
-  /** Show the working cursor over this window while it is loading */
   loadingCursor?: boolean
-  /** Called when dragging starts/stops — use to disable iframe pointer-events during drag */
   onDragChange?: (dragging: boolean) => void
-  /** Called when resize starts/stops — use to disable iframe pointer-events during resize */
   onResizeChange?: (resizing: boolean) => void
-  /** Force the active app into a mobile fullscreen presentation instead of a desktop window. */
   isMobile?: boolean
-  /** Keep mounted but hide when this process isn't the mobile-visible one. */
   mobileVisible?: boolean
 }
 
@@ -58,23 +51,17 @@ export function RndWindow({
   const defaultSize = entry?.defaultSize
   const defaultPosition = entry?.defaultPosition
 
-  // Read stored position once on mount (singleton windows only)
   const [initialStoredPosition] = useState<{ left: number, top: number } | null>(
     () => (appId && entry?.singleton !== false)
       ? readWindowPosition(appId)
       : null,
   )
 
-  // Auto-fit windows start sized to their content, but once the user resizes
-  // they own the size. `fitSize` tracks the measured content box (used as the
-  // resize floor); `manualSize` latches the user's chosen size so later content
-  // reports stop snapping the frame back and menus can be revealed by growing.
   const [fitSize, setFitSize] = useState<{ width: number, height: number } | null>(null)
   const [manualSize, setManualSize] = useState<{ width: number, height: number } | null>(null)
 
   const frameRef = useRef<HTMLDivElement | null>(null)
 
-  // Cascade non-singleton windows so they don't stack at the same position
   const cascadePosition: ProcessWindowPosition | undefined = (() => {
     if (!appId || !defaultPosition || entry?.singleton !== false)
       return defaultPosition
@@ -92,51 +79,34 @@ export function RndWindow({
     }
   })()
 
-  // Stored position wins over cascade/default for singleton windows
   const resolvedDefaultPosition: ProcessWindowPosition | undefined = initialStoredPosition
     ? { top: initialStoredPosition.top, left: initialStoredPosition.left }
     : cascadePosition
 
-  // Write position to session storage when drag ends
-  const handleDragChange = useCallback(
-    (isDragging: boolean) => {
-      if (!isDragging && appId && entry?.singleton !== false) {
-        const frameEl = frameRef.current
-        if (frameEl) {
-          const frameRect = frameEl.getBoundingClientRect()
-          const containerRect = portalContainer?.getBoundingClientRect() ?? { left: 0, top: 0 }
-          writeWindowPosition(appId, {
-            left: Math.round(frameRect.left - containerRect.left),
-            top: Math.round(frameRect.top - containerRect.top),
-          })
-        }
+  const handleDragChange = (isDragging: boolean): void => {
+    if (!isDragging && appId && entry?.singleton !== false) {
+      const frameEl = frameRef.current
+      if (frameEl) {
+        const frameRect = frameEl.getBoundingClientRect()
+        const containerRect = portalContainer?.getBoundingClientRect() ?? { left: 0, top: 0 }
+        writeWindowPosition(appId, {
+          left: Math.round(frameRect.left - containerRect.left),
+          top: Math.round(frameRect.top - containerRect.top),
+        })
       }
-      onDragChange?.(isDragging)
-    },
-    [
-      appId,
-      entry,
-      portalContainer,
-      onDragChange,
-    ],
-  )
+    }
+    onDragChange?.(isDragging)
+  }
 
-  // Freeze the user's size when an auto-fit window is resized so subsequent
-  // content reports can't snap it back. Capturing on both edges of the gesture
-  // keeps the override in sync with the final dragged size.
-  const handleResizeChange = useCallback(
-    (isResizing: boolean) => {
-      if (autoSize) {
-        const frameEl = frameRef.current
-        if (frameEl)
-          setManualSize({ width: frameEl.offsetWidth, height: frameEl.offsetHeight })
-      }
-      onResizeChange?.(isResizing)
-    },
-    [autoSize, onResizeChange],
-  )
+  const handleResizeChange = (isResizing: boolean): void => {
+    if (autoSize) {
+      const frameEl = frameRef.current
+      if (frameEl)
+        setManualSize({ width: frameEl.offsetWidth, height: frameEl.offsetHeight })
+    }
+    onResizeChange?.(isResizing)
+  }
 
-  // Auto-fit windows may shrink to the game's own size but grow freely for menus.
   const minWidth = (autoSize ? fitSize?.width : undefined) ?? defaultSize?.width
   const minHeight = (autoSize ? fitSize?.height : undefined) ?? defaultSize?.height
 

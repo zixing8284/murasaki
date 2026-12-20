@@ -1,14 +1,12 @@
 import type { ReactElement, RefObject } from 'react'
 import type { Track } from '../media-manager'
-import { useEffect, useRef } from 'react'
 import { assetPath } from '../../../../lib/asset-path'
 import { MEDIA_PLAYER_EMPTY_BACKGROUND } from '../../../../lib/playground-assets'
+import { useDebouncedCall } from '../../../../lib/react/use-debounced-call'
 
 const EMPTY_STATE_ICON_SRC = assetPath(MEDIA_PLAYER_EMPTY_BACKGROUND)
 const EMPTY_CAPTIONS_TRACK_SRC = 'data:text/vtt;charset=utf-8,WEBVTT%0A%0A'
 
-// Delay before a single click toggles playback, so a double click (fullscreen)
-// can cancel it first. Keeps double click from flashing play/pause.
 const SINGLE_CLICK_DELAY_MS = 200
 
 interface MediaDisplayProps {
@@ -30,27 +28,14 @@ export function MediaDisplay({
   onTogglePlay,
   onToggleFullscreen,
 }: MediaDisplayProps): ReactElement {
-  const clickTimerRef = useRef<number | null>(null)
-
-  const clearClickTimer = (): void => {
-    if (clickTimerRef.current != null) {
-      window.clearTimeout(clickTimerRef.current)
-      clickTimerRef.current = null
-    }
-  }
-
-  useEffect(() => clearClickTimer, [])
+  const singleClick = useDebouncedCall(SINGLE_CLICK_DELAY_MS)
 
   const handleClick = (): void => {
-    clearClickTimer()
-    clickTimerRef.current = window.setTimeout(() => {
-      clickTimerRef.current = null
-      onTogglePlay()
-    }, SINGLE_CLICK_DELAY_MS)
+    singleClick.call(onTogglePlay)
   }
 
   const handleDoubleClick = (): void => {
-    clearClickTimer()
+    singleClick.cancel()
     onToggleFullscreen()
   }
 
@@ -64,13 +49,9 @@ export function MediaDisplay({
       onClick={handleClick}
       onDoubleClick={handleDoubleClick}
       onKeyDown={(e) => {
-        // Space is toggled play/pause by the window-level shortcut hook so it
-        // works regardless of where focus sits inside the window; handle only
-        // Enter here to activate the focused video button without swallowing
-        // Space (which would suppress the global play/pause shortcut).
         if (e.key === 'Enter') {
           e.preventDefault()
-          clearClickTimer()
+          singleClick.cancel()
           onTogglePlay()
         }
       }}

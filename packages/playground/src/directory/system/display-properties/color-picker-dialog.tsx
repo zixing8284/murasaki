@@ -66,10 +66,8 @@ const BASIC_COLOR_SWATCHES = BASIC_COLORS.map((color, index) => ({
 
 const WINDOW_WIDTH = 450
 const WINDOW_HEIGHT = 392
-// The Color window opens down and to the right of its parent window.
 const WINDOW_OFFSET = { left: 357, top: 51 }
 
-// Hue across, lightness up, at full saturation.
 const AREA_BACKGROUND
   = 'linear-gradient(to bottom, #fff 0%, rgb(255 255 255 / 0) 50%, rgb(0 0 0 / 0) 50%, #000 100%), linear-gradient(to right, #f00 0%, #ff0 16.667%, #0f0 33.333%, #0ff 50%, #00f 66.667%, #f0f 83.333%, #f00 100%)'
 
@@ -240,17 +238,17 @@ export function ColorPickerDialog({
   const [activeSwatchId, setActiveSwatchId] = useState<string | null>(null)
   const originalColorRef = useRef(value)
   const nextCustomColorRef = useRef(0)
-  const lastHueRef = useRef(getColorChannels(value)?.hue ?? 0)
+  const [lastHue, setLastHue] = useState(() => getColorChannels(value)?.hue ?? 0)
   const channels = getColorChannels(color)
   const hue
     = channels && channels.saturation > 0
       ? channels.hue
-      : lastHueRef.current
+      : lastHue
 
   function handleOpen(): void {
     host?.onActivate()
     originalColorRef.current = value
-    lastHueRef.current = getColorChannels(value)?.hue ?? lastHueRef.current
+    setLastHue(current => getColorChannels(value)?.hue ?? current)
     setColor(value)
     setActiveSwatchId(getMatchingSwatchId(value, customColors))
     setOpen(true)
@@ -266,16 +264,15 @@ export function ColorPickerDialog({
     let next = nextColor
     const [nextHue, , nextLightness] = details.color.coords
     if (nextHue !== null)
-      lastHueRef.current = nextHue
+      setLastHue(nextHue)
     const usesColorArea
       = details.reason === 'track-press'
         || details.reason === 'drag'
         || details.reason === 'step-key'
     if (usesColorArea)
       setActiveSwatchId(null)
-    // The area and slider only move hue and lightness, so they always land on a fully saturated color.
     if (usesColorArea)
-      next = hslToHex(nextHue ?? lastHueRef.current, 100, nextLightness ?? 50)
+      next = hslToHex(nextHue ?? lastHue, 100, nextLightness ?? 50)
     setColor(next)
     onValueInput(next)
   }

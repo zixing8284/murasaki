@@ -6,7 +6,6 @@ import { useTaskbarSettings } from '../../../contexts/taskbar-settings'
 import { assetPath } from '../../../lib/asset-path'
 import { TASKBAR_SETTINGS_PREVIEW } from '../../../lib/playground-assets'
 
-/** Static Windows 98 Taskbar Properties preview, matching win99.dev. */
 function TaskbarPreview(): React.ReactElement {
   return (
     <div className="flex bg-(--window) p-0.5 shadow-(--shadow-border-field)">

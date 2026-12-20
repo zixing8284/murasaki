@@ -1,38 +1,32 @@
 import type { CSSProperties, DragEvent } from 'react'
 import { LayerProvider } from '@murasaki-io/react98'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useDesktopFiles } from '../contexts/desktop-files/hooks'
 import { isSupportedDesktopMediaFile } from '../contexts/desktop-files/storage'
-import { getStartupAppIds } from '../contexts/process/directory'
 import { useProcessActions } from '../contexts/process/hooks'
 import { ScreenBoundaryContext } from '../contexts/screen-boundary'
 import { useContainScale } from '../hooks/use-contain-scale'
-import { useCrtEffect } from '../hooks/use-crt-effect'
 import { useCrtTuning } from '../hooks/use-crt-tuning'
 import { useCustomWallpaperUrl } from '../hooks/use-custom-wallpaper-url'
-import { useDesktopBgColor } from '../hooks/use-desktop-bg-color'
-import { useFillScreen } from '../hooks/use-fill-screen'
-import { useGradientTitlebar } from '../hooks/use-gradient-titlebar'
-import { useIconLabelBgColor } from '../hooks/use-icon-label-bg-color'
+import { useDesktopBgColor, useIconLabelBgColor } from '../hooks/use-desktop-colors'
+import { useCrtEffect, useFillScreen, useGradientTitlebar, useMonitorFrame } from '../hooks/use-display-toggles'
 import { useIsMobile } from '../hooks/use-is-mobile'
-import { useMonitorFrame } from '../hooks/use-monitor-frame'
 import { usePinchZoomPause } from '../hooks/use-pinch-zoom-pause'
 import { SCREEN_SIZE_PRESETS, useScreenSize } from '../hooks/use-screen-size'
 import { useShaderGlass } from '../hooks/use-shader-glass'
 import { useWallpaper } from '../hooks/use-wallpaper'
 import { assetPath } from '../lib/asset-path'
-import { ensureCached } from '../lib/asset-provisioner'
 import { isCustomWallpaperId } from '../lib/wallpaper-storage'
 import { getWallpaperEntry } from '../lib/wallpapers'
 import { CrtOverlay } from './crt-overlay'
 import { Desktop } from './desktop/desktop'
 import { getDesktopIconLabelColors } from './desktop/desktop-icon-colors'
 import { ShellInputProvider } from './input/shell-input'
-import { ShaderGlass } from './shader-glass'
+import { ShaderGlass, ShaderGlassSession } from './shader-glass'
 import { StartMenu } from './start-menu/start-menu'
+import { BootSequence } from './startup/boot-sequence'
 import { StartupScreen } from './startup/startup-screen'
 import { useStartupPreload } from './startup/use-startup-preload'
-import { useWarmSystemAppChunks } from './startup/warm-app-chunks'
 import { Taskbar } from './taskbar/taskbar'
 import { WindowRenderer } from './window/renderer'
 
@@ -84,24 +78,12 @@ export function Shell(): React.ReactElement {
   const [crtEnabled] = useCrtEffect()
   const [crtTuning] = useCrtTuning()
 
-  // Pause the full-screen CRT animations during trackpad pinch-zoom so they do
-  // not compete with the browser's per-frame page re-rasterization. Only wires
-  // up listeners while the CRT effect is active.
   usePinchZoomPause(crtEnabled)
   const [storedMonitorFrame] = useMonitorFrame()
   const shaderGlass = useShaderGlass(screenRef)
   const [gradientEnabled] = useGradientTitlebar()
   const isMobile = useIsMobile()
   const monitorFrame = !isMobile && storedMonitorFrame
-
-  // Stop CRT Glass when the monitor frame is hidden — the effect is only
-  // meaningful inside the bezel, and leaving the capture stream running
-  // wastes resources when the controls and output panel are gone.
-  useEffect(() => {
-    if (!monitorFrame && shaderGlass.active) {
-      shaderGlass.stop()
-    }
-  }, [monitorFrame, shaderGlass])
   const [wallpaperSettings] = useWallpaper()
   const [desktopBgColor] = useDesktopBgColor()
   const [iconLabelBgColor] = useIconLabelBgColor()
@@ -109,13 +91,7 @@ export function Shell(): React.ReactElement {
   const [fillScreen] = useFillScreen()
   const effectiveFillScreen = fillScreen || isMobile
 
-  // Default (no-bezel) layout mirrors elternal.world: a fixed-resolution virtual
-  // desktop uniformly scaled to fit its container, centered and letterboxed.
-  // The scale is measured off the letterbox host (`screenFitRef`), which fills
-  // the padded desk area, so removing the padding (fill-screen) grows the scale.
-  const screenFitRef = useRef<HTMLDivElement>(null)
-  const { scale: screenScale, offsetX: screenOffsetX, offsetY: screenOffsetY } = useContainScale(
-    screenFitRef,
+  const { scale: screenScale, offsetX: screenOffsetX, offsetY: screenOffsetY, containerRef: screenFitRef } = useContainScale(
     screenSize.width,
     screenSize.height,
   )
@@ -123,17 +99,11 @@ export function Shell(): React.ReactElement {
   const customWallpaperUrl = useCustomWallpaperUrl(wallpaperSettings.id)
   const { importFiles, loading: desktopFilesLoading } = useDesktopFiles()
 
-  // const { open, deactivateAll, setContainer, linkElement } = useProcessActions()
-  const { open, deactivateAll, minimizeAll, setContainer } = useProcessActions()
+  const { deactivateAll, minimizeAll, setContainer } = useProcessActions()
 
   const preload = useStartupPreload()
   const isBooted = preload.ready && !desktopFilesLoading
 
-  // Warm system apps' lazy chunks in the background so their windows open
-  // instantly once the desktop is up (external/iframe apps keep a launch splash).
-  useWarmSystemAppChunks(isBooted)
-
-  // Set container ref to store on mount
   const setContainerRef = (el: HTMLDivElement | null): void => {
     containerRef.current = el
     setContainer(el)
@@ -143,15 +113,6 @@ export function Shell(): React.ReactElement {
     screenRef.current = el
     setShellInputRoot(el)
   }
-
-  // Open default windows once boot is complete, and ask the SW to warm
-  // its cache in the background so repeat visits are instant.
-  useEffect(() => {
-    if (!isBooted)
-      return
-    getStartupAppIds().forEach(appId => open(appId))
-    ensureCached(['critical', 'warm'])
-  }, [isBooted, open])
 
   const handleDesktopClick = (): void => {
     deactivateAll()
@@ -200,13 +161,6 @@ export function Shell(): React.ReactElement {
   const wallpaperSrc = isCustom ? customWallpaperUrl : wallpaperEntry?.src
   const isNoneWallpaper = wallpaperSettings.id === 'none'
   const iconLabelColors = getDesktopIconLabelColors(desktopBgColor, iconLabelBgColor, !isNoneWallpaper)
-  // Note: avoid `background-attachment: fixed` (`bg-fixed`). A viewport-fixed
-  // background cannot be promoted to its own compositor layer, so the browser
-  // must repaint the full-viewport wallpaper on every frame — this is the main
-  // cause of stutter during trackpad pinch-zoom (which re-rasterizes the page
-  // per frame), especially with the animated tiled default wallpaper. The
-  // desktop never scrolls and fills the viewport in the default layout, so
-  // scroll-attachment renders identically while staying compositable.
   const wallpaperBgClasses = wallpaperSrc
     ? wallpaperSettings.mode === 'stretch'
       ? 'bg-no-repeat bg-center bg-cover'
@@ -230,46 +184,19 @@ export function Shell(): React.ReactElement {
     '--desktop-icon-label-text': iconLabelColors.text,
   } as CSSProperties
 
-  // Monitor sizing — the monitor always fits the viewport (no manual scale):
-  //
-  // 1. single monitor: bezel uses native resolution capped by CSS max-h/w-full,
-  //    so a larger preset (e.g. 1600×1200) fills more of the viewport than a
-  //    smaller one (640×480), keeping the resolution choices visually distinct.
-  //
-  // 2. CRT glass: each panel is computed to half the available viewport so both
-  //    always fit side-by-side without overflow.
-  //
-  // All sizes are real CSS pixels, so window drag/resize coordinate math stays
-  // correct (portrait rotation is handled by the transform-aware drag hooks).
   const aspect = screenSize.width / screenSize.height
   const pad = 'clamp(0.5rem,2.5vw,1.25rem)'
   const glassActive = shaderGlass.active
 
-  // Half-viewport formula used when both panels must fit side-by-side
   const glassFitW = `min(calc((100vw - ${pad} * 2 - 0.75rem) / 2), calc((100vh - ${pad} * 2) * ${String(aspect)}))`
   const glassFitH = `min(calc((100vw - ${pad} * 2 - 0.75rem) / 2 / ${String(aspect)}), calc(100vh - ${pad} * 2))`
 
-  // Bezel inline size style — native resolution capped to viewport, or half-viewport beside the glass panel
   const bezelSizeStyle: CSSProperties = !glassActive
     ? { width: screenSize.width, height: screenSize.height, aspectRatio: `${screenSize.width} / ${screenSize.height}` }
     : { width: glassFitW, height: glassFitH }
 
-  // CRT output panel size style
-  // CRT output panel size style
   const crtPanelSizeStyle: CSSProperties = { width: glassFitW, height: glassFitH }
 
-  // Structural classes/styles that switch between no-bezel and bezel modes without
-  // changing the element type at each tree position. React updates props in-place so
-  // WindowRenderer (and open windows such as DisplayProperties) never unmounts on toggle.
-  //
-  // No-bezel (default) is the elternal.world layout, with two sub-modes:
-  //   fit  : fixed-resolution screen letterboxed into the padded host via a
-  //          `translate(offset) scale()` transform pinned to the top-left (origin
-  //          0 0). Offset and scale come from one measurement so they update
-  //          atomically — no resize/zoom lurch (see use-contain-scale).
-  //   fill : "cover full screen" — the desktop *is* the viewport (no fixed
-  //          resolution, no transform), so coordinates are native (identity scale)
-  //          and browser zoom reflows the desktop instead of being fought by a refit.
   const alignmentWrapperClass = !monitorFrame
     ? 'relative size-full overflow-hidden'
     : (!glassActive
@@ -310,7 +237,6 @@ export function Shell(): React.ReactElement {
   const desktopContent = (
     <>
       {crtEnabled && <CrtOverlay settings={crtTuning} />}
-      {/* Desktop */}
       <div
         ref={setScreenRootRef}
         className={`relative z-0 flex size-full min-h-0 flex-col overflow-hidden${wallpaperBgClasses
@@ -327,9 +253,9 @@ export function Shell(): React.ReactElement {
             )
           : (
               <LayerProvider>
+                <BootSequence />
                 <ShellInputProvider rootElement={shellInputRoot}>
                   <ScreenBoundaryContext value={screenRef}>
-                    {/* Desktop Area */}
                     <div className="flex-1 overflow-hidden relative">
                       <div
                         className="h-full relative overflow-clip"
@@ -340,7 +266,6 @@ export function Shell(): React.ReactElement {
                         onDragLeave={handleDragLeave}
                         onDrop={handleDrop}
                       >
-                        {/* Mobile shell keeps the active app front-and-center instead of showing desktop icons behind it. */}
                         {!isMobile && <Desktop />}
 
                         {isDragActive && (
@@ -351,12 +276,10 @@ export function Shell(): React.ReactElement {
                           </div>
                         )}
 
-                        {/* All managed windows */}
                         <WindowRenderer />
                       </div>
                     </div>
 
-                    {/* Start Menu */}
                     {showStartMenu && (
                       <StartMenu
                         anchorRef={startButtonRef}
@@ -366,7 +289,6 @@ export function Shell(): React.ReactElement {
                       />
                     )}
 
-                    {/* Taskbar */}
                     <Taskbar
                       startButtonRef={startButtonRef}
                       showStartMenu={showStartMenu}
@@ -383,9 +305,6 @@ export function Shell(): React.ReactElement {
   )
 
   return (
-    // Default: the desk padding letterboxes the fixed-resolution virtual screen.
-    // Appearance → "Cover full screen" switches to native fill (desktop = viewport,
-    // no fixed resolution, no scale) and drops the padding.
     <div
       className={`flex ${isMobile ? 'h-dvh' : 'h-screen'} w-full bg-[#20242c] ${effectiveFillScreen ? 'p-0' : 'p-[clamp(0.5rem,2.5vw,1.25rem)]'} select-none selection:bg-(--hilight) selection:text-(--hilight-text) items-center justify-center overflow-hidden`}
       style={
@@ -397,29 +316,16 @@ export function Shell(): React.ReactElement {
           : undefined
       }
     >
-      {/*
-        Alignment wrapper — className switches between modes but element type stays `div`,
-        so React updates props in-place and never remounts the subtree below.
-          no bezel  : letterbox host that centers the scaled fixed-resolution screen
-          fit+single: `contents` (bezel participates in outer flex directly)
-          fit+glass : flex row capped to viewport so both panels fit side-by-side
-          numeric   : m-auto flex row inside the scrollable outer container
-      */}
       <div ref={screenFitRef} className={alignmentWrapperClass}>
-        {/* Bezel container — className/style change on toggle; always a `div` at position 0 */}
         <div className={bezelContainerClass} style={bezelContainerStyle}>
-          {/* Screen surround — always the first child so WindowRenderer is never remounted */}
           <div className={screenSurroundClass}>
             {desktopContent}
           </div>
 
-          {/* Bezel decorations rendered after content to keep the screen at stable position 0.
-              All elements are absolutely positioned and do not affect layout. */}
           {monitorFrame && (
             <>
               <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ outline: '1px dotted var(--button-face)' }} />
 
-              {/* Inner bevel — gives depth to the bezel frame */}
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute z-2"
@@ -432,7 +338,6 @@ export function Shell(): React.ReactElement {
                 }}
               />
 
-              {/* Display controls: resolution + CRT Glass */}
               <div className="absolute bottom-2 left-3 z-10 flex items-center gap-1">
                 <select
                   className="cursor-pointer appearance-none bg-(--button-face) px-1.5 py-0.5 text-[10px] text-(--button-text) shadow-(--shadow-raised)"
@@ -472,7 +377,6 @@ export function Shell(): React.ReactElement {
                 </button>
               </div>
 
-              {/* Power LED indicator */}
               <span
                 aria-hidden="true"
                 className="pointer-events-none absolute bottom-3 right-5 inline-block h-2 w-5"
@@ -485,12 +389,12 @@ export function Shell(): React.ReactElement {
           )}
         </div>
 
-        {/* CRT output panel — ShaderGlass side-by-side view (bezel mode only) */}
         {monitorFrame && shaderGlass.active && shaderGlass.stream && (
           <div
             className="relative overflow-hidden bg-black shadow-[inset_0_0_24px_rgb(0_0_0/0.85)]"
             style={crtPanelSizeStyle}
           >
+            <ShaderGlassSession onEnd={shaderGlass.stop} />
             <ShaderGlass stream={shaderGlass.stream} settings={crtTuning} />
           </div>
         )}

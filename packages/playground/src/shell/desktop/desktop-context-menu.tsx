@@ -16,11 +16,6 @@ export interface DesktopContextMenuContentProps {
   onProperties: () => void
 }
 
-/**
- * The desktop background right-click menu. Most entries mirror the classic
- * Windows desktop menu and are disabled placeholders; the enabled ones are
- * wired to the handlers the desktop provides.
- */
 export function DesktopContextMenuContent({
   onNewTextDocument,
   onRefresh,

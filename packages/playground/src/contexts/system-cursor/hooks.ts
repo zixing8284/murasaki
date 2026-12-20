@@ -1,15 +1,8 @@
 import type { SystemCursorKind } from './types'
-import { use, useEffect } from 'react'
+import { use } from 'react'
+import { useSync } from '../../lib/react/use-sync'
 import { SystemCursorContext } from './context'
 
-/**
- * Register the calling component as an active source of a system cursor state
- * while `active` is true. The source is released on cleanup, when `active`
- * becomes false, or when the component unmounts.
- *
- * Use for framework-level loading seams (window launch, iframe load) and for
- * apps that perform their own async content loading.
- */
 export function useSystemBusy(active: boolean, kind: SystemCursorKind): void {
   const ctx = use(SystemCursorContext)
   if (!ctx) {
@@ -17,9 +10,12 @@ export function useSystemBusy(active: boolean, kind: SystemCursorKind): void {
   }
   const { register } = ctx
 
-  useEffect(() => {
-    if (!active)
-      return
-    return register(kind)
-  }, [active, kind, register])
+  useSync(
+    active
+      ? kind
+      : null,
+    activeKind => activeKind
+      ? register(activeKind)
+      : undefined,
+  )
 }

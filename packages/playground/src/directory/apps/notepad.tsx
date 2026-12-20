@@ -9,10 +9,12 @@ import {
   WindowMenuBarMenu,
   WindowMenuBarTrigger,
 } from '@murasaki-io/react98'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { getFile, getName, useFileSystem } from '../../contexts/file-system'
 import { useProcessActions, useProcessLaunch } from '../../contexts/process/hooks'
 import { useLatestFileRequest } from '../../hooks/use-latest-file-request'
+import { useKeyedLoad } from '../../lib/react/use-keyed-load'
+import { useSync } from '../../lib/react/use-sync'
 import { InactiveClickGuard } from '../../shell/window/inactive-click-guard'
 
 export function Notepad({ windowId }: ProcessComponentProps): ReactElement {
@@ -34,41 +36,29 @@ export function Notepad({ windowId }: ProcessComponentProps): ReactElement {
     setPath(launch.path)
   }
 
-  // Load the launched VFS file's text.
-  useEffect(() => {
-    if (!path)
-      return
-    let active = true
-    const request = beginFileRequest()
-    getFile(path)
-      .then((file) => {
-        if (!file)
-          throw new Error('File not found')
-        return file.text()
-      })
-      .then((content) => {
-        if (!active || !isCurrentFileRequest(request))
+  useKeyedLoad(
+    path
+      ? `${launch?.nonce}:${path}`
+      : null,
+    async () => {
+      const request = beginFileRequest()
+      const file = await getFile(path!)
+      if (!file)
+        throw new Error('File not found')
+      return { request, content: await file.text() }
+    },
+    {
+      onLoad({ request, content }) {
+        if (!isCurrentFileRequest(request))
           return
         setText(content)
         setDirty(false)
-      })
-      .catch((error) => {
-        if (active && isCurrentFileRequest(request))
-          console.error(`Could not open text file ${path}:`, error)
-      })
-    return () => {
-      active = false
-    }
-  }, [
-    path,
-    beginFileRequest,
-    isCurrentFileRequest,
-    launch?.nonce,
-  ])
+      },
+      onError: error => console.error(`Could not open text file ${path}:`, error),
+    },
+  )
 
-  useEffect(() => {
-    title(windowId, `${name} - Notepad`)
-  }, [name, title, windowId])
+  useSync(`${name} - Notepad`, windowTitle => title(windowId, windowTitle))
 
   const newDocument = (): void => {
     beginFileRequest()

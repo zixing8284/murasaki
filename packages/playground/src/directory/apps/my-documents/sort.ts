@@ -30,7 +30,6 @@ function compareNodes(a: VfsNode, b: VfsNode, key: SortKey): number {
   }
 }
 
-/** Sort nodes with folders grouped first (classic Explorer behavior). */
 export function sortNodes(nodes: readonly VfsNode[], { key, dir }: SortState): VfsNode[] {
   const sign = dir === 'asc'
     ? 1

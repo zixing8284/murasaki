@@ -56,7 +56,6 @@ export async function requestPersistentStorage(): Promise<void> {
     await navigator.storage.persist()
   }
   catch {
-    // Best effort only.
   }
 }
 

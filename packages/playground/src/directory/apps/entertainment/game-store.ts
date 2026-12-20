@@ -1,10 +1,3 @@
-/**
- * IndexedDB-backed store for downloaded games. Mirrors the "download once,
- * play offline" model: a game's SWF bytes are fetched from the bundled local
- * resources and persisted here, then replayed from storage without any network.
- */
-
-/** A game persisted in the local library, including its SWF payload. */
 export interface InstalledGame {
   id: string
   title: string
@@ -14,7 +7,6 @@ export interface InstalledGame {
   installedAt: number
 }
 
-/** Lightweight installed-game descriptor (no payload). */
 export interface InstalledGameMeta {
   id: string
   byteLength: number
@@ -49,23 +41,19 @@ function run<T>(mode: IDBTransactionMode, make: (store: IDBObjectStore) => IDBRe
   }))
 }
 
-/** List installed games without loading their SWF payloads into memory. */
 export async function listInstalledGames(): Promise<InstalledGameMeta[]> {
   const records = await run<InstalledGame[]>('readonly', store => store.getAll())
   return records.map(({ id, byteLength, installedAt }) => ({ id, byteLength, installedAt }))
 }
 
-/** Read a single installed game including its SWF bytes, for playback. */
 export function getInstalledGame(id: string): Promise<InstalledGame | undefined> {
   return run<InstalledGame | undefined>('readonly', store => store.get(id))
 }
 
-/** Persist (or replace) an installed game. */
 export function putInstalledGame(game: InstalledGame): Promise<IDBValidKey> {
   return run<IDBValidKey>('readwrite', store => store.put(game))
 }
 
-/** Remove an installed game from the library. */
 export function removeInstalledGame(id: string): Promise<undefined> {
   return run<undefined>('readwrite', store => store.delete(id))
 }

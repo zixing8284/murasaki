@@ -1,3 +1,10 @@
+export type { PersistedStore } from './persisted-store'
+export {
+  createBooleanStore,
+  createColorStore,
+  createJsonStore,
+  createPersistedStore,
+} from './persisted-store'
 export type { PlaygroundResetResult, PlaygroundResetStepResult } from './reset'
 export {
   didResetComplete,

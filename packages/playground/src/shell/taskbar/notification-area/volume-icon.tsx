@@ -1,34 +1,37 @@
 import { Checkbox, Slider } from '@murasaki-io/react98'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { useClickAway } from '../../../hooks/use-click-away'
 import { assetPath } from '../../../lib/asset-path'
 import { VOLUME_ICON, VOLUME_MUTED_ICON } from '../../../lib/playground-assets'
+import { useEventListener } from '../../../lib/react/use-event-listener'
+import { useMountEffect } from '../../../lib/react/use-mount-effect'
 import { getGlobalAudio } from './global-audio'
 
 const VOLUME_ICON_SRC = assetPath(VOLUME_ICON)
 const VOLUME_MUTED_ICON_SRC = assetPath(VOLUME_MUTED_ICON)
 
+function subscribeToAudio(onChange: () => void): () => void {
+  return getGlobalAudio().subscribe(() => onChange())
+}
+
+function readVolume(): number {
+  return getGlobalAudio().getVolume()
+}
+
+function readMuted(): boolean {
+  return getGlobalAudio().getMuted()
+}
+
 export function VolumeIcon(): React.ReactElement {
   const audio = getGlobalAudio()
   const [isOpen, setIsOpen] = useState(false)
-  const [volume, setVolume] = useState(() => audio.getVolume())
-  const [muted, setMuted] = useState(() => audio.getMuted())
+  const volume = useSyncExternalStore(subscribeToAudio, readVolume)
+  const muted = useSyncExternalStore(subscribeToAudio, readMuted)
   const [position, setPosition] = useState<{ bottom: number, right: number } | null>(null)
   const anchorRef = useRef<HTMLSpanElement>(null)
 
-  // Boot the DOM observer once on mount
-  useEffect(() => {
-    audio.init()
-  }, [audio])
-
-  // Keep local state in sync if another caller mutates the singleton
-  useEffect(() => {
-    return audio.subscribe(({ volume: v, muted: m }) => {
-      setVolume(v)
-      setMuted(m)
-    })
-  }, [audio])
+  useMountEffect(() => audio.init())
 
   const handleVolumeChange = (v: number): void => {
     audio.setVolume(v)
@@ -42,7 +45,7 @@ export function VolumeIcon(): React.ReactElement {
     setIsOpen(false)
   })
 
-  const updatePosition = useCallback((): void => {
+  const updatePosition = (): void => {
     const anchor = anchorRef.current
     if (!anchor)
       return
@@ -51,7 +54,7 @@ export function VolumeIcon(): React.ReactElement {
       bottom: window.innerHeight - rect.top + 4,
       right: window.innerWidth - rect.right,
     })
-  }, [])
+  }
 
   const toggleOpen = (): void => {
     if (!isOpen) {
@@ -65,14 +68,9 @@ export function VolumeIcon(): React.ReactElement {
     toggleOpen()
   }
 
-  // Recompute position on resize
-  useEffect(() => {
-    if (!isOpen)
-      return
-    const handler = (): void => updatePosition()
-    window.addEventListener('resize', handler)
-    return () => window.removeEventListener('resize', handler)
-  }, [isOpen, updatePosition])
+  useEventListener(isOpen
+    ? window
+    : null, 'resize', updatePosition)
 
   const iconSrc = muted || volume === 0
     ? VOLUME_MUTED_ICON_SRC
@@ -109,12 +107,10 @@ export function VolumeIcon(): React.ReactElement {
           className="fixed z-9999 w-18 flex flex-col bg-(--button-face) shadow-(--shadow-raised)"
           style={{ bottom: position.bottom, right: position.right }}
         >
-          {/* Header */}
           <div className="text-center px-1 pt-1 pb-0.5 leading-tight">
             Volume
           </div>
 
-          {/* Slider area */}
           <div className="flex justify-center flex-1 py-2">
             <Slider
               className="h-22.5"
@@ -129,7 +125,6 @@ export function VolumeIcon(): React.ReactElement {
             />
           </div>
 
-          {/* Mute checkbox */}
           <div className="flex items-center px-2 pb-2 gap-1.5">
             <Checkbox
               checked={muted}

@@ -1,17 +1,8 @@
-/**
- * Built-in wallpaper registry for the Display Properties dialog.
- *
- * Each entry maps a stable id to a public-root image path and a
- * human-readable label.  The special `none` entry represents a plain
- * desktop with no wallpaper image.
- */
-
 export type WallpaperMode = 'tiled' | 'centered' | 'stretch' | 'fill'
 
 export interface WallpaperEntry {
   id: string
   label: string
-  /** Public-root path. Empty string means no image (solid background). */
   src: string
   defaultMode: WallpaperMode
 }

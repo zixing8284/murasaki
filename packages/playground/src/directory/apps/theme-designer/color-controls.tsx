@@ -5,7 +5,6 @@ interface ColorControlsProps {
   state: ThemeColorsState
 }
 
-/** Grouped color fields — each group is a fieldset in the UI. */
 const COLOR_GROUPS: Array<{ label: string, items: Array<{ key: string, label: string }> }> = [
   {
     label: 'Button',
@@ -14,7 +13,6 @@ const COLOR_GROUPS: Array<{ label: string, items: Array<{ key: string, label: st
       { key: 'button-dk-shadow', label: 'ButtonDkShadow' },
       { key: 'button-text', label: 'ButtonText' },
       { key: 'button-alternate-face', label: 'ButtonAlternateFace' },
-      // Derived when linked: button-hilight, button-light, button-shadow
       { key: 'button-hilight', label: 'ButtonHilight' },
       { key: 'button-light', label: 'ButtonLight' },
       { key: 'button-shadow', label: 'ButtonShadow' },
@@ -28,7 +26,6 @@ const COLOR_GROUPS: Array<{ label: string, items: Array<{ key: string, label: st
       { key: 'window-text', label: 'WindowText' },
       { key: 'background', label: 'Background' },
       { key: 'desktop-text', label: 'DesktopText' },
-      // Derived when linked: active-border, inactive-border, scrollbar, app-workspace
       { key: 'active-border', label: 'ActiveBorder' },
       { key: 'inactive-border', label: 'InactiveBorder' },
       { key: 'scrollbar', label: 'Scrollbar' },
@@ -78,7 +75,6 @@ export function ColorControls({ state }: ColorControlsProps): React.ReactElement
 
   return (
     <div className="flex flex-col gap-1.5 p-1">
-      {/* Toggle controls */}
       <div className="flex flex-col gap-1 pb-1 border-b border-(--button-shadow)">
         <Checkbox
           checked={linkElements}
@@ -94,7 +90,6 @@ export function ColorControls({ state }: ColorControlsProps): React.ReactElement
         </Checkbox>
       </div>
 
-      {/* Color groups */}
       {COLOR_GROUPS.map(group => (
         <fieldset
           key={group.label}

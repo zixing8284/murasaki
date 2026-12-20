@@ -18,20 +18,6 @@ function clamp(n: number, min: number, max: number): number {
   return Math.min(Math.max(n, min), max)
 }
 
-/**
- * Compute the 1-indexed CSS grid cell an icon should snap to, given a drag
- * displacement from its current cell.
- *
- * Reads live `getComputedStyle` values (track sizes, gaps) so the math stays
- * in sync with whatever CSS is actually rendering — including the number of
- * tracks `auto-fill` produced at the current viewport width.
- *
- * Uses `Math.round` on the delta so moving half a slot in any direction snaps
- * to the neighbor — symmetric, independent of where the icon visually sits
- * inside its cell.
- *
- * Returns `null` when no grid element is available.
- */
 export function calcGridDropTarget(
   gridEl: HTMLElement | null,
   origin: GridPosition,
@@ -78,22 +64,6 @@ export function calcGridDropDelta(
   }
 }
 
-/**
- * Resolve a concrete, collision-free grid cell for *every* desktop icon.
- *
- * The desktop is a fully JS-managed grid: each icon is given an explicit cell so
- * occupancy is always known and dragging one icon never reflows the others.
- *
- * - Icons with a valid, in-bounds, non-overlapping stored position keep it
- *   (these are the ones the user has explicitly dragged). An out-of-bounds row
- *   or a collision falls through to auto-placement so icons never stack.
- * - The remaining icons are auto-placed column-first into the first free cell,
- *   reproducing the classic Explorer "fill top-to-bottom, then next column"
- *   arrangement. This runs only for icons the user has never dragged, so a
- *   pristine desktop still arranges (and re-wraps on resize) responsively.
- *
- * `ids` must be in render order so auto-placement stays stable and deterministic.
- */
 export function resolveDesktopLayout(
   ids: readonly string[],
   stored: GridLayout,

@@ -1,9 +1,5 @@
 import type { ThemeId } from '@murasaki-io/react98'
 
-// ---------------------------------------------------------------------------
-// RGB ↔ HSL Conversion
-// ---------------------------------------------------------------------------
-
 export interface RGB { r: number, g: number, b: number }
 export interface HSL { h: number, s: number, l: number }
 
@@ -81,10 +77,6 @@ export function hslToRgb(h: number, s: number, l: number): RGB {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Hex ↔ RGB Conversion
-// ---------------------------------------------------------------------------
-
 export function hexToRgb(hex: string): RGB {
   const stripped = hex.replace('#', '')
   return {
@@ -127,16 +119,6 @@ export function cssToHex(css: string): string {
   return rgbToHex(rgb)
 }
 
-// ---------------------------------------------------------------------------
-// ButtonFace Derivation (ported from winclassic)
-// ---------------------------------------------------------------------------
-
-/**
- * Derives 10 colors from ButtonFace using the winclassic linked-elements logic:
- * - Identity (same RGB): ActiveBorder, ButtonLight, InactiveBorder, Menu
- * - L × 1.5 (HSL lightness): ButtonHilight, Scrollbar
- * - L × 2/3 (HSL lightness): AppWorkspace, ButtonShadow, GrayText, InactiveTitle
- */
 export function deriveFromButtonFace(buttonFaceHex: string): Record<string, string> {
   const rgb = hexToRgb(buttonFaceHex)
   const hsl = rgbToHsl(rgb.r, rgb.g, rgb.b)
@@ -163,7 +145,6 @@ export function deriveFromButtonFace(buttonFaceHex: string): Record<string, stri
   }
 }
 
-/** Keys that are derived from ButtonFace when link-elements is ON */
 export const BUTTON_FACE_DERIVED_KEYS = [
   'active-border',
   'button-light',
@@ -177,17 +158,11 @@ export const BUTTON_FACE_DERIVED_KEYS = [
   'inactive-title',
 ] as const
 
-/** Keys that are derived from titlebar colors when gradients are OFF */
 export const TITLEBAR_DERIVED_KEYS = [
   'gradient-active-title',
   'gradient-inactive-title',
 ] as const
 
-// ---------------------------------------------------------------------------
-// Windows .theme Name ↔ CSS Variable Name Mapping
-// ---------------------------------------------------------------------------
-
-/** Maps Windows .theme `[Control Panel\Colors]` names to murasaki CSS variable names (without `--` prefix). */
 export const THEME_TO_CSS: Record<string, string> = {
   ButtonAlternateFace: 'button-alternate-face',
   ButtonDkShadow: 'button-dk-shadow',
@@ -223,16 +198,10 @@ export const THEME_TO_CSS: Record<string, string> = {
   InfoWindow: 'info-window',
 }
 
-/** Reverse mapping: CSS variable name → Windows .theme name */
 export const CSS_TO_THEME: Record<string, string> = Object.fromEntries(
   Object.entries(THEME_TO_CSS).map(([k, v]) => [v, k]),
 )
 
-// ---------------------------------------------------------------------------
-// CSS Theme Source Bridge
-// ---------------------------------------------------------------------------
-
-/** CSS color variable keys used by the classic theme system. */
 export const ALL_COLOR_KEYS = Object.values(THEME_TO_CSS)
 
 function createFallbackThemeColors(): Record<string, string> {

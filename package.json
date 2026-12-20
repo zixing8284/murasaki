@@ -6,6 +6,7 @@
   "scripts": {
     "play": "pnpm --filter @murasaki-io/react98-playground dev",
     "play:build": "pnpm --filter @murasaki-io/react98-playground build",
+    "play:test": "pnpm --filter @murasaki-io/react98-playground test",
     "play:preview": "pnpm --filter @murasaki-io/react98-playground preview",
     "community:dev": "pnpm --filter @murasaki-io/community-service dev",
     "community:build": "pnpm --filter @murasaki-io/community-service build",
@@ -20,6 +21,7 @@
     "ui:test": "pnpm --filter @murasaki-io/react98 test",
     "ui:test:watch": "pnpm --filter @murasaki-io/react98 test:watch",
     "lint": "pnpm eslint .",
+    "lint:rules:test": "node --test \"eslint-rules/tests/*.test.ts\"",
     "changeset": "changeset",
     "version-packages": "changeset version",
     "release": "cd packages/ui && pnpm publish --no-git-checks --provenance --access public",
@@ -30,6 +32,7 @@
     "@changesets/cli": "catalog:",
     "@eslint-react/eslint-plugin": "catalog:root",
     "@tsconfig/strictest": "catalog:root",
+    "@types/node": "catalog:types",
     "eslint": "catalog:root",
     "eslint-plugin-react-hooks": "catalog:root",
     "eslint-plugin-react-refresh": "catalog:root",

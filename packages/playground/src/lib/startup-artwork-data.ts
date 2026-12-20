@@ -1,4 +1,3 @@
-// Inline data keeps the short-lived startup screen from waiting on an image request.
 const STARTUP_ARTWORK_BASE64 = `
 /9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWG
 kJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSk
@@ -114,8 +113,6 @@ TDJleY30foABmk2N90AnnZHuAk2N90AnnZHuFEGzE2DUgyYmwakEFCJuFE3CSbhRNwAf/9k=
 
 export const STARTUP_ARTWORK_DATA_URL = `data:image/jpeg;base64,${STARTUP_ARTWORK_BASE64}`
 
-// Inline loadingbar strip (413×5 px) – bundled to avoid a separate HTTP request during the
-// short startup window.
 const LOADINGBAR_PNG_BASE64 = `
 iVBORw0KGgoAAAANSUhEUgAAAZ0AAAAFCAIAAAAR/6ZvAAAACXBIWXMAAAsTAAALEwEAmpwYAAAGD2lU
 WHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhp

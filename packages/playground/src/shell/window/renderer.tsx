@@ -1,40 +1,25 @@
 import type { ComponentType } from 'react'
 import type { AppId } from '../../contexts/process/directory'
 import type { ProcessComponentProps, ProcessDefaultWindowConfig, ProcessDirectoryEntry } from '../../contexts/process/types'
-import { Fragment, Suspense, useEffect, useState } from 'react'
+import { Fragment, Suspense, useState } from 'react'
 import appDirectory from '../../contexts/process/directory'
 import { useProcesses } from '../../contexts/process/hooks'
 import { useSystemBusy } from '../../contexts/system-cursor'
 import { useIsMobile } from '../../hooks/use-is-mobile'
+import { useMountEffect } from '../../lib/react/use-mount-effect'
 import { IframeWindow } from './iframe-window'
 import { RndWindow } from './rnd-window'
 
-/**
- * Loading placeholder rendered inside the window frame while a lazy component
- * chunk is still resolving. Registers a desktop-level working cursor while
- * visible (unmounts when Suspense resolves, automatically unregistering).
- */
 function WindowLoadingPlaceholder(): React.ReactElement {
   useSystemBusy(true, 'working')
   return <></>
 }
 
-/**
- * Detector component that notifies when its content has loaded (i.e., when
- * the Suspense boundary resolves and this component mounts).
- */
 function LoadDetector({ onLoaded }: { onLoaded: () => void }): null {
-  useEffect(() => {
-    onLoaded()
-  }, [onLoaded])
+  useMountEffect(onLoaded)
   return null
 }
 
-/**
- * Wrapper that tracks whether a Suspense boundary has resolved, passing
- * `loadingCursor` to the enclosing RndWindow so the per-window cursor
- * shows while the lazy chunk is still loading.
- */
 interface SuspenseWindowProps {
   windowId: string
   Component: ComponentType<ProcessComponentProps> | undefined
@@ -101,10 +86,6 @@ function renderProcessWindow(
       : null
   }
 
-  // The RndWindow frame is always rendered immediately. The component content
-  // is wrapped in its own Suspense boundary so that the frame stays visible
-  // while the lazy chunk resolves — only the content area shows a loading
-  // placeholder, consistent with how iframe windows behave.
   return (
     <SuspenseWindow
       windowId={windowId}
@@ -116,11 +97,6 @@ function renderProcessWindow(
   )
 }
 
-/**
- * Renders only the currently open (running) processes — not all registered apps.
- * `processes` is the runtime state populated via `actions.open(appId)`.
- * `appDirectory` is the static registry used solely to look up each app's Component.
- */
 export function WindowRenderer(): React.ReactElement {
   const { processes, foregroundId, stackOrder } = useProcesses()
   const isMobile = useIsMobile()
@@ -148,13 +124,8 @@ export function WindowRenderer(): React.ReactElement {
       {processIds.map((pid) => {
         const proc = processes[pid]
         const entry = appDirectory[proc.appId as AppId]
-        // Ephemeral processes carry their own Component; regular ones use the directory
         const Component = proc.Component
           ?? entry?.Component
-        // Key by stable PID so each window keeps its own fiber, DOM node and
-        // imperative drag transform. Without a key React reconciles by list
-        // index, so closing a window reuses a sibling's fiber and the surviving
-        // window loses its dragged position.
         return (
           <Fragment key={pid}>
             {renderProcessWindow(pid, entry, Component, isMobile, !isMobile || pid === mobileVisiblePid)}

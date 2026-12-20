@@ -1,7 +1,8 @@
 import type { ThemeId } from '@murasaki-io/react98'
 import { themeIds } from '@murasaki-io/react98'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { PLAYGROUND_STORAGE_KEYS, readJsonStorageItem, removeStorageItem, writeJsonStorageItem } from '../../../lib/persistence'
+import { useDebouncedCall } from '../../../lib/react/use-debounced-call'
 import {
   ALL_COLOR_KEYS,
   BUTTON_FACE_DERIVED_KEYS,
@@ -13,7 +14,7 @@ import { parseThemeFile } from './theme-file'
 
 export type ThemeSchemeSelection = ThemeId | 'custom'
 
-interface StoredThemeDesignerDraft {
+interface ThemeDraft {
   colors: Record<string, string>
   linkElements: boolean
   titlebarGradients: boolean
@@ -30,11 +31,11 @@ function isThemeSchemeSelection(value: unknown): value is ThemeSchemeSelection {
   return value === 'custom' || (typeof value === 'string' && themeIds.includes(value as ThemeId))
 }
 
-function parseThemeDesignerDraft(value: unknown): StoredThemeDesignerDraft | null {
+function parseThemeDesignerDraft(value: unknown): ThemeDraft | null {
   if (!value || typeof value !== 'object')
     return null
 
-  const draft = value as Partial<StoredThemeDesignerDraft>
+  const draft = value as Partial<ThemeDraft>
   if (
     typeof draft.linkElements !== 'boolean'
     || typeof draft.titlebarGradients !== 'boolean'
@@ -61,154 +62,128 @@ function parseThemeDesignerDraft(value: unknown): StoredThemeDesignerDraft | nul
   }
 }
 
-function readStoredThemeDesignerDraft(): StoredThemeDesignerDraft | null {
-  return readJsonStorageItem(
-    'local',
-    PLAYGROUND_STORAGE_KEYS.themeDesignerDraft,
-    parseThemeDesignerDraft,
-  )
+function loadInitialDraft(): ThemeDraft {
+  const stored = readJsonStorageItem('local', PLAYGROUND_STORAGE_KEYS.themeDesignerDraft, parseThemeDesignerDraft)
+  return {
+    colors: {
+      ...readThemeColorsFromCss('windows-98'),
+      ...(stored?.colors ?? {}),
+    },
+    linkElements: stored?.linkElements ?? false,
+    titlebarGradients: stored?.titlebarGradients ?? true,
+    currentSchemeId: stored?.currentSchemeId ?? 'windows-98',
+  }
+}
+
+function deriveAllColors({ colors, linkElements, titlebarGradients }: ThemeDraft): Record<string, string> {
+  const result = { ...colors }
+
+  if (linkElements) {
+    Object.assign(result, deriveFromButtonFace(colors['button-face']))
+  }
+
+  if (!titlebarGradients) {
+    result['gradient-active-title'] = result['active-title']
+    result['gradient-inactive-title'] = result['inactive-title']
+  }
+
+  return result
 }
 
 export interface ThemeColorsState {
-  /** All theme color values (CSS variable name → hex), including derived */
   allColors: Record<string, string>
-  /** Whether ButtonFace-derived colors are auto-calculated */
   linkElements: boolean
-  /** Whether titlebar gradients are linked (when OFF, gradient = identity of base) */
   titlebarGradients: boolean
-  /** Current built-in scheme selection, or custom when colors have been edited */
   currentSchemeId: ThemeSchemeSelection
-  /** Set a single color by CSS variable name */
   setColor: (key: string, hex: string) => void
-  /** Toggle link-elements mode */
   setLinkElements: (enabled: boolean) => void
-  /** Toggle titlebar gradients mode */
   setTitlebarGradients: (enabled: boolean) => void
-  /** Load all colors from a parsed .theme file content string */
   loadFromThemeFile: (content: string) => void
-  /** Load a built-in color scheme */
   loadBuiltInScheme: (id: ThemeId) => void
-  /** Reset to default Windows 98 colors */
   resetToDefaults: () => void
-  /** Check if a color key is currently derived (hidden from picker) */
   isDerived: (key: string) => boolean
 }
 
 export function useThemeColors(): ThemeColorsState {
-  const [initialDraft] = useState(() => readStoredThemeDesignerDraft())
-  const [colors, setColors] = useState<Record<string, string>>(() => ({
-    ...readThemeColorsFromCss('windows-98'),
-    ...(initialDraft?.colors ?? {}),
-  }))
-  const [linkElements, setLinkElements] = useState(initialDraft?.linkElements ?? false)
-  const [titlebarGradients, setTitlebarGradients] = useState(initialDraft?.titlebarGradients ?? true)
-  const [currentSchemeId, setCurrentSchemeId] = useState<ThemeSchemeSelection>(initialDraft?.currentSchemeId ?? 'windows-98')
-  const skipNextPersistRef = useRef(true)
-  const clearDraftRef = useRef(false)
+  const [draft, setDraft] = useState<ThemeDraft>(loadInitialDraft)
+  const latestDraftRef = useRef(draft)
+  const persistDraft = useDebouncedCall(THEME_DRAFT_WRITE_DEBOUNCE_MS)
 
-  // Compute derived colors from current ButtonFace + settings
-  const allColors = (() => {
-    const result = { ...colors }
-
-    if (linkElements) {
-      const derived = deriveFromButtonFace(colors['button-face'])
-      Object.assign(result, derived)
-    }
-
-    if (!titlebarGradients) {
-      result['gradient-active-title'] = result['active-title']
-      result['gradient-inactive-title'] = result['inactive-title']
-    }
-
-    return result
-  })()
-
-  useEffect(() => {
-    if (skipNextPersistRef.current) {
-      skipNextPersistRef.current = false
-      return undefined
-    }
-
-    if (clearDraftRef.current) {
-      clearDraftRef.current = false
-      return undefined
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      writeJsonStorageItem('local', PLAYGROUND_STORAGE_KEYS.themeDesignerDraft, {
-        colors,
-        linkElements,
-        titlebarGradients,
-        currentSchemeId,
-      } satisfies StoredThemeDesignerDraft)
-    }, THEME_DRAFT_WRITE_DEBOUNCE_MS)
-
-    return () => window.clearTimeout(timeoutId)
-  }, [
-    colors,
-    currentSchemeId,
-    linkElements,
-    titlebarGradients,
-  ])
+  const commit = (update: (current: ThemeDraft) => ThemeDraft): void => {
+    const next = update(latestDraftRef.current)
+    latestDraftRef.current = next
+    setDraft(next)
+    persistDraft.call(() => writeJsonStorageItem('local', PLAYGROUND_STORAGE_KEYS.themeDesignerDraft, next))
+  }
 
   const setColor = (key: string, hex: string): void => {
-    setColors(prev => ({ ...prev, [key]: hex }))
-    setCurrentSchemeId('custom')
+    commit(current => ({
+      ...current,
+      colors: { ...current.colors, [key]: hex },
+      currentSchemeId: 'custom',
+    }))
   }
 
-  const handleSetLinkElements = (enabled: boolean): void => {
-    setLinkElements(enabled)
-    setCurrentSchemeId('custom')
+  const setLinkElements = (enabled: boolean): void => {
+    commit(current => ({ ...current, linkElements: enabled, currentSchemeId: 'custom' }))
   }
 
-  const handleSetTitlebarGradients = (enabled: boolean): void => {
-    setTitlebarGradients(enabled)
-    setCurrentSchemeId('custom')
+  const setTitlebarGradients = (enabled: boolean): void => {
+    commit(current => ({ ...current, titlebarGradients: enabled, currentSchemeId: 'custom' }))
   }
 
   const loadFromThemeFile = (content: string): void => {
     const parsed = parseThemeFile(content)
-    setColors(prev => ({
-      ...prev,
-      ...parsed,
+    commit(current => ({
+      ...current,
+      colors: {
+        ...current.colors,
+        ...parsed,
+      },
+      currentSchemeId: 'custom',
     }))
-    setCurrentSchemeId('custom')
   }
 
   const loadBuiltInScheme = (id: ThemeId): void => {
-    setColors(readThemeColorsFromCss(id))
-    setLinkElements(false)
-    setTitlebarGradients(true)
-    setCurrentSchemeId(id)
+    commit(() => ({
+      colors: readThemeColorsFromCss(id),
+      linkElements: false,
+      titlebarGradients: true,
+      currentSchemeId: id,
+    }))
   }
 
   const resetToDefaults = (): void => {
-    clearDraftRef.current = true
+    persistDraft.cancel()
     removeStorageItem('local', PLAYGROUND_STORAGE_KEYS.themeDesignerDraft)
-    setColors(readThemeColorsFromCss('windows-98'))
-    setLinkElements(false)
-    setTitlebarGradients(true)
-    setCurrentSchemeId('windows-98')
+    const next: ThemeDraft = {
+      colors: readThemeColorsFromCss('windows-98'),
+      linkElements: false,
+      titlebarGradients: true,
+      currentSchemeId: 'windows-98',
+    }
+    latestDraftRef.current = next
+    setDraft(next)
   }
 
   const isDerived = (key: string): boolean => {
-    if (linkElements && (BUTTON_FACE_DERIVED_KEYS as readonly string[]).includes(key)) {
+    if (draft.linkElements && (BUTTON_FACE_DERIVED_KEYS as readonly string[]).includes(key)) {
       return true
     }
-    if (!titlebarGradients && (TITLEBAR_DERIVED_KEYS as readonly string[]).includes(key)) {
+    if (!draft.titlebarGradients && (TITLEBAR_DERIVED_KEYS as readonly string[]).includes(key)) {
       return true
     }
     return false
   }
 
   return {
-    allColors,
-    linkElements,
-    titlebarGradients,
-    currentSchemeId,
+    allColors: deriveAllColors(draft),
+    linkElements: draft.linkElements,
+    titlebarGradients: draft.titlebarGradients,
+    currentSchemeId: draft.currentSchemeId,
     setColor,
-    setLinkElements: handleSetLinkElements,
-    setTitlebarGradients: handleSetTitlebarGradients,
+    setLinkElements,
+    setTitlebarGradients,
     loadFromThemeFile,
     loadBuiltInScheme,
     resetToDefaults,

@@ -1,21 +1,12 @@
 import { ICON } from '../../../lib/icons'
 
-/**
- * Presentation helpers for the Explorer window. The file data itself lives in
- * the persistent virtual file system (`contexts/file-system`); this module only
- * covers Windows-style formatting and the handful of chrome icons the address
- * bar / status bar / folder tree render.
- */
-
 export const FS_ICONS = {
   folder: ICON.folderClosed.sm,
   folderOpen: ICON.folderOpen.sm,
   myComputer: ICON.myComputer.sm,
 } as const
 
-/** The Windows-style address string for a path, e.g. `C:\My Documents`. */
 export function formatAddress(path: readonly string[]): string {
-  // Drop the leading Desktop / My Computer entries; start at the drive.
   const driveIndex = path.findIndex(name => /^\([A-Z]:\)$/.test(name))
   if (driveIndex === -1)
     return path[path.length - 1] ?? ''
@@ -41,7 +32,6 @@ export function formatSize(bytes: number): string {
   return `${mb.toFixed(1)}MB`
 }
 
-/** Windows-style last-modified date, e.g. `12/31/99 12:00 PM`. */
 export function formatModified(epochMs: number): string {
   const date = new Date(epochMs)
   const month = date.getMonth() + 1

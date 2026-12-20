@@ -16,7 +16,6 @@ export function getDesktopIconLabelColors(
   const blue = linearChannel(Number.parseInt(background.slice(5, 7), 16))
   const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
-  // Choose whichever of black and white has the higher WCAG contrast ratio.
   return {
     background: hasWallpaper ? labelColor : 'transparent',
     text: luminance > Math.sqrt(0.0525) - 0.05

@@ -5,10 +5,12 @@ import {
   WindowStatusBar,
   WindowStatusBarField,
 } from '@murasaki-io/react98'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { getFile, getName } from '../../../contexts/file-system'
 import { useProcessActions, useProcessLaunch } from '../../../contexts/process/hooks'
 import { useLatestFileRequest } from '../../../hooks/use-latest-file-request'
+import { useKeyedLoad } from '../../../lib/react/use-keyed-load'
+import { useSync } from '../../../lib/react/use-sync'
 import { InactiveClickGuard } from '../../../shell/window/inactive-click-guard'
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error'
@@ -39,51 +41,48 @@ export function PdfViewer({ windowId }: ProcessComponentProps): ReactElement {
     setCurrentPath(launch.path)
   }
 
-  useEffect(() => {
-    title(windowId, displayName === 'PDF Viewer'
+  useSync(
+    displayName === 'PDF Viewer'
       ? 'PDF Viewer'
-      : `${displayName} - PDF Viewer`)
-  }, [displayName, title, windowId])
+      : `${displayName} - PDF Viewer`,
+    windowTitle => title(windowId, windowTitle),
+  )
 
-  // Resolve the launched VFS file to an object URL for the native PDF plugin.
-  useEffect(() => {
-    if (!currentPath)
-      return
-    let active = true
-    const request = beginFileRequest()
-    let objectUrl: string | null = null
-    getFile(currentPath)
-      .then((file) => {
-        if (!active || !isCurrentFileRequest(request))
+  useKeyedLoad(
+    currentPath
+      ? `${launch?.nonce}:${currentPath}`
+      : null,
+    async () => {
+      const request = beginFileRequest()
+      const file = await getFile(currentPath!)
+      return {
+        request,
+        url: file
+          ? URL.createObjectURL(file)
+          : null,
+      }
+    },
+    {
+      onLoad({ request, url }) {
+        if (!isCurrentFileRequest(request))
           return
-        if (!file) {
-          setLoadState('error')
-          setResolvedPath(currentPath)
-          return
-        }
-        objectUrl = URL.createObjectURL(file)
-        setSrc(objectUrl)
-        setLoadState('ready')
+        setLoadState(url
+          ? 'ready'
+          : 'error')
+        setSrc(url)
         setResolvedPath(currentPath)
-      })
-      .catch((error) => {
-        if (active && isCurrentFileRequest(request)) {
-          console.error(`Could not open PDF ${currentPath}:`, error)
-          setLoadState('error')
-          setResolvedPath(currentPath)
-        }
-      })
-    return () => {
-      active = false
-      if (objectUrl)
-        URL.revokeObjectURL(objectUrl)
-    }
-  }, [
-    currentPath,
-    beginFileRequest,
-    isCurrentFileRequest,
-    launch?.nonce,
-  ])
+      },
+      onError(error) {
+        console.error(`Could not open PDF ${currentPath}:`, error)
+        setLoadState('error')
+        setResolvedPath(currentPath)
+      },
+      dispose({ url }) {
+        if (url)
+          URL.revokeObjectURL(url)
+      },
+    },
+  )
 
   const handleOpenLocal = (event: React.ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0]

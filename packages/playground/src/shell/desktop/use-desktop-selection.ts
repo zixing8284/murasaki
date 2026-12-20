@@ -1,6 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { ShellInputPoint, ShellInputSession, ShellInputSurface } from '../input/shell-input-registry'
-import { useCallback, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { getScreenFromLocalMatrix, scaleMagnitude } from '../input/geometry'
 import { useShellInputSurface } from '../input/shell-input-registry'
 
@@ -32,7 +32,6 @@ function mergeSelectedIds(baseIds: readonly string[], selectedIds: readonly stri
 export interface UseDesktopSelectionOptions {
   desktopRef: RefObject<HTMLDivElement | null>
   desktopEl: HTMLDivElement | null
-  /** Clears any in-progress icon drag preview when a marquee selection begins. */
   clearDragPreview: () => void
 }
 
@@ -43,14 +42,6 @@ export interface UseDesktopSelectionReturn {
   handleIconSelect: (id: string, additive: boolean, preserveSelectedGroup: boolean) => void
 }
 
-/**
- * Owns desktop icon selection: click/ctrl-click toggling plus marquee (lasso)
- * selection driven through the shell input registry.
- *
- * All pointer geometry is converted into the desktop's own logical pixels by
- * dividing out the ancestor `transform: scale()`, so the marquee rectangle and
- * hit-testing stay correct regardless of the desktop's fit scaling.
- */
 export function useDesktopSelection({
   desktopRef,
   desktopEl,
@@ -59,23 +50,20 @@ export function useDesktopSelection({
   const [selectedIconIds, setSelectedIconIds] = useState<string[]>([])
   const [selectionRect, setSelectionRect] = useState<SelectionRect | null>(null)
 
-  const getDesktopPoint = useCallback((clientX: number, clientY: number): { x: number, y: number } | null => {
+  const getDesktopPoint = (clientX: number, clientY: number): { x: number, y: number } | null => {
     const desktop = desktopRef.current
     if (!desktop)
       return null
 
     const rect = desktop.getBoundingClientRect()
-    // The desktop is uniformly scaled by a `transform: scale()` ancestor. Divide
-    // client-space offsets by the scale so the returned point (and the marquee
-    // rendered from it) lives in the desktop's own logical pixels.
     const scale = scaleMagnitude(getScreenFromLocalMatrix(desktop))
     return {
       x: Math.max(0, Math.min((clientX - rect.left) / scale, rect.width / scale)),
       y: Math.max(0, Math.min((clientY - rect.top) / scale, rect.height / scale)),
     }
-  }, [desktopRef])
+  }
 
-  const getIconIdsInSelection = useCallback((rect: SelectionRect): string[] => {
+  const getIconIdsInSelection = (rect: SelectionRect): string[] => {
     const desktop = desktopRef.current
     if (!desktop)
       return []
@@ -109,7 +97,7 @@ export function useDesktopSelection({
     })
 
     return selectedIds
-  }, [desktopRef])
+  }
 
   const handleIconSelect = (id: string, additive: boolean, preserveSelectedGroup: boolean): void => {
     setSelectedIconIds((currentIds) => {
@@ -126,7 +114,7 @@ export function useDesktopSelection({
     })
   }
 
-  const beginLassoSelection = useCallback((point: ShellInputPoint): ShellInputSession | null => {
+  const beginLassoSelection = (point: ShellInputPoint): ShellInputSession | null => {
     const start = getDesktopPoint(point.clientX, point.clientY)
     if (!start)
       return null
@@ -190,27 +178,19 @@ export function useDesktopSelection({
       onEnd: finish,
       onCancel: finish,
     }
-  }, [
-    clearDragPreview,
-    desktopRef,
-    getDesktopPoint,
-    getIconIdsInSelection,
-    selectedIconIds,
-  ])
+  }
 
-  const lassoSurface = useMemo<ShellInputSurface | null>(() => {
-    if (!desktopEl)
-      return null
-    return {
-      id: 'desktop:lasso',
-      element: desktopEl,
-      priority: 100,
-      contains(point: ShellInputPoint) {
-        return document.elementFromPoint(point.clientX, point.clientY) === desktopEl
-      },
-      onStart: beginLassoSelection,
-    }
-  }, [beginLassoSelection, desktopEl])
+  const lassoSurface: ShellInputSurface | null = desktopEl
+    ? {
+        id: 'desktop:lasso',
+        element: desktopEl,
+        priority: 100,
+        contains(point) {
+          return document.elementFromPoint(point.clientX, point.clientY) === desktopEl
+        },
+        onStart: beginLassoSelection,
+      }
+    : null
   useShellInputSurface(lassoSurface)
 
   return {

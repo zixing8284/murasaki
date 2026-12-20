@@ -20,9 +20,7 @@ import { InactiveClickGuard } from '../../../../shell/window/inactive-click-guar
 
 interface MediaPlayerMenuBarProps {
   windowId: string
-  // File
   onOpenFile: () => void
-  // Play menu
   hasTrack: boolean
   isPlaying: boolean
   muted: boolean
@@ -37,7 +35,6 @@ interface MediaPlayerMenuBarProps {
   onToggleMute: () => void
   playbackRate: number
   onSetPlaybackRate: (rate: number) => void
-  // Scale menu
   videoScalable: boolean
   onScale: (scale: number) => void
   onToggleFullscreen: () => void
@@ -55,7 +52,6 @@ const PLAYBACK_SPEEDS: ReadonlyArray<{ value: number, label: string }> = [
   { value: 2, label: 'Double (2×)' },
 ]
 
-/** Single-span label with one underlined accelerator (no inter-letter gap). */
 function Accel({ text, index = 0 }: { text: string, index?: number }): ReactElement {
   return (
     <span>
@@ -96,7 +92,6 @@ export function MediaPlayerMenuBar({
     <InactiveClickGuard windowId={windowId}>
       <WindowMenuBar>
 
-        {/* ── File ────────────────────────────────────────────── */}
         <WindowMenuBarMenu value="file">
           <WindowMenuBarTrigger><Accel text="File" /></WindowMenuBarTrigger>
           <WindowMenuBarContent>
@@ -112,7 +107,6 @@ export function MediaPlayerMenuBar({
           </WindowMenuBarContent>
         </WindowMenuBarMenu>
 
-        {/* ── Play ────────────────────────────────────────────── */}
         <WindowMenuBarMenu value="play">
           <WindowMenuBarTrigger><Accel text="Play" index={0} /></WindowMenuBarTrigger>
           <WindowMenuBarContent>
@@ -170,7 +164,6 @@ export function MediaPlayerMenuBar({
           </WindowMenuBarContent>
         </WindowMenuBarMenu>
 
-        {/* ── Scale ───────────────────────────────────────────── */}
         <WindowMenuBarMenu value="scale">
           <WindowMenuBarTrigger><Accel text="Scale" /></WindowMenuBarTrigger>
           <WindowMenuBarContent>

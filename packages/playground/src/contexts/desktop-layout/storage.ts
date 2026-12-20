@@ -7,7 +7,6 @@ export interface GridPosition {
 
 export type GridLayout = Record<string, GridPosition>
 
-/** Cell size used for v1→v2 migration only. Must stay in sync with context constants. */
 const V1_CELL = 75
 const V1_PADDING = 8
 
@@ -62,7 +61,6 @@ export function loadLayout(): GridLayout {
     return current
   }
 
-  // Migrate from v1 pixel positions if available.
   const migrated = migrateV1toV2()
   if (Object.keys(migrated).length > 0) {
     saveLayout(migrated)

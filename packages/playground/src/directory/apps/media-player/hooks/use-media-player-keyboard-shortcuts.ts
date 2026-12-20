@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEventListener } from '../../../../lib/react/use-event-listener'
 
 const TEXT_ENTRY_INPUT_TYPES = new Set([
   'date',
@@ -52,84 +52,68 @@ export function useMediaPlayerKeyboardShortcuts({
   onVolumeDown,
   onToggleFullscreen,
 }: UseMediaPlayerKeyboardShortcutsOptions): void {
-  useEffect(() => {
-    if (!enabled)
+  const handleKeyDown = (event: KeyboardEvent): void => {
+    if (
+      event.defaultPrevented
+      || event.isComposing
+      || event.altKey
+      || event.ctrlKey
+      || event.metaKey
+      || isTextEntryTarget(event.target)
+    ) {
       return
-
-    const handleKeyDown = (event: KeyboardEvent): void => {
-      if (
-        event.defaultPrevented
-        || event.isComposing
-        || event.altKey
-        || event.ctrlKey
-        || event.metaKey
-        || isTextEntryTarget(event.target)
-      ) {
-        return
-      }
-
-      if (event.key === ' ' || event.code === 'Space') {
-        if (event.repeat)
-          return
-
-        event.preventDefault()
-        onTogglePlay()
-        return
-      }
-
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault()
-        onSeekBackward()
-        return
-      }
-
-      if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        onSeekForward()
-        return
-      }
-
-      if (event.key === 'ArrowUp') {
-        event.preventDefault()
-        onVolumeUp()
-        return
-      }
-
-      if (event.key === 'ArrowDown') {
-        event.preventDefault()
-        onVolumeDown()
-        return
-      }
-
-      if (event.key === 'm' || event.key === 'M') {
-        if (event.repeat)
-          return
-        event.preventDefault()
-        onToggleMute()
-        return
-      }
-
-      if (event.key === 'f' || event.key === 'F') {
-        if (event.repeat)
-          return
-        event.preventDefault()
-        onToggleFullscreen()
-      }
     }
 
-    window.addEventListener('keydown', handleKeyDown)
+    if (event.key === ' ' || event.code === 'Space') {
+      if (event.repeat)
+        return
 
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown)
+      event.preventDefault()
+      onTogglePlay()
+      return
     }
-  }, [
-    enabled,
-    onSeekBackward,
-    onSeekForward,
-    onTogglePlay,
-    onToggleFullscreen,
-    onToggleMute,
-    onVolumeDown,
-    onVolumeUp,
-  ])
+
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault()
+      onSeekBackward()
+      return
+    }
+
+    if (event.key === 'ArrowRight') {
+      event.preventDefault()
+      onSeekForward()
+      return
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      onVolumeUp()
+      return
+    }
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      onVolumeDown()
+      return
+    }
+
+    if (event.key === 'm' || event.key === 'M') {
+      if (event.repeat)
+        return
+      event.preventDefault()
+      onToggleMute()
+      return
+    }
+
+    if (event.key === 'f' || event.key === 'F') {
+      if (event.repeat)
+        return
+      event.preventDefault()
+      onToggleFullscreen()
+    }
+  }
+
+  useEventListener(enabled
+    ? window
+    : null, 'keydown', handleKeyDown)
 }

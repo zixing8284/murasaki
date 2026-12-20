@@ -13,9 +13,10 @@ import {
   WindowTitle,
   WindowTitleBar,
 } from '@murasaki-io/react98'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useProcess, useProcessActions, useProcesses } from '../../contexts/process/hooks'
 import { assetPath } from '../../lib/asset-path'
+import { useLayoutSync } from '../../lib/react/use-sync'
 import { AppIcon } from '../app-icon'
 
 export interface BaseWindowProps {
@@ -27,34 +28,18 @@ export interface BaseWindowProps {
   disableMaximize?: boolean
   disableMinimize?: boolean
   disableResize?: boolean
-  /** Force the app into a mobile fullscreen shell rather than desktop floating-window behavior. */
   isMobile?: boolean
-  /** Keep mounted but hide when not the chosen mobile foreground window. */
   mobileVisible?: boolean
-  /** Default window dimensions — applied as inline style for initial size */
   defaultSize?: { width?: number, height?: number }
-  /** Default absolute window position — applied as inline style for initial placement */
   defaultPosition?: ProcessWindowPosition
-  /** Size the frame to wrap `contentSize` (plus chrome) instead of `defaultSize`. */
   autoSize?: boolean
-  /** Reported content dimensions used when `autoSize` is set. */
   contentSize?: { width: number, height: number } | null
-  /**
-   * Fixed size that wins over auto-fit. Set once the user manually resizes an
-   * auto-sized window so later `contentSize` reports stop fighting their size.
-   */
   sizeOverride?: { width: number, height: number } | null
-  /** Called with the measured auto-fit dimensions (content + chrome) when they change. */
   onAutoFit?: (dims: { width: number, height: number }) => void
-  /** Whether the window is currently being dragged or resized */
   isInteracting?: boolean
-  /** Show the working cursor over this window while it is loading */
   loadingCursor?: boolean
-  /** Callback ref for the window frame element (used by RndWindow for drag/resize targeting) */
   frameRef?: Ref<HTMLDivElement>
-  /** Callback ref for the title bar element (used by RndWindow as drag handle) */
   dragRef?: Ref<HTMLDivElement>
-  /** Callback ref for the resize grip element (used by RndWindow for resize handle) */
   resizeRef?: Ref<HTMLDivElement>
 }
 
@@ -96,14 +81,15 @@ export function BaseWindow({
   const { processes, container } = useProcesses()
   const portalContainer = processes[windowId]?.componentWindow ?? container
 
-  // Auto-size: measure the fixed chrome (title bar + borders) around the content
-  // once and size the frame to wrap the reported content dimensions exactly.
   const contentRef = useRef<HTMLDivElement | null>(null)
   const [autoDims, setAutoDims] = useState<{ width: number, height: number } | null>(null)
   const contentWidth = contentSize?.width
   const contentHeight = contentSize?.height
-  useLayoutEffect(() => {
-    if (!autoSize || contentWidth == null || contentHeight == null)
+  const autoFitKey = autoSize && contentWidth != null && contentHeight != null
+    ? `${contentWidth}x${contentHeight}`
+    : null
+  useLayoutSync(autoFitKey, (key) => {
+    if (key === null || contentWidth == null || contentHeight == null)
       return
     const contentEl = contentRef.current
     const frameEl = contentEl?.parentElement
@@ -114,12 +100,7 @@ export function BaseWindow({
     const dims = { width: contentWidth + chromeW, height: contentHeight + chromeH }
     setAutoDims(dims)
     onAutoFit?.(dims)
-  }, [
-    autoSize,
-    contentWidth,
-    contentHeight,
-    onAutoFit,
-  ])
+  })
 
   if (!win)
     return null
@@ -135,8 +116,6 @@ export function BaseWindow({
   const autoHeight = effectiveAutoDims
     ? effectiveAutoDims.height
     : defaultSize?.height
-  // A user-chosen size (after manual resize) always wins over auto-fit so the
-  // window can be grown to reveal in-content menus and stays put afterwards.
   const effectiveWidth = sizeOverride?.width ?? autoWidth
   const effectiveHeight = sizeOverride?.height ?? autoHeight
   const mobileFullscreen = isMobile && isActive && !proc.minimized

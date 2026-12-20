@@ -1,17 +1,14 @@
 import type { ProcessComponentProps } from '../../../contexts/process/types'
 import type { WallpaperSettings } from '../../../lib/wallpapers'
 import { Button, Tab, TabList, Tabs, useTheme } from '@murasaki-io/react98'
-import { useEffect, useReducer } from 'react'
+import { useReducer } from 'react'
 import { useProcessActions } from '../../../contexts/process/hooks'
-import { useCrtEffect } from '../../../hooks/use-crt-effect'
 import { areCrtTuningSettingsEqual, useCrtTuning } from '../../../hooks/use-crt-tuning'
-import { useDesktopBgColor } from '../../../hooks/use-desktop-bg-color'
-import { useFillScreen } from '../../../hooks/use-fill-screen'
-import { useGradientTitlebar } from '../../../hooks/use-gradient-titlebar'
-import { useIconLabelBgColor } from '../../../hooks/use-icon-label-bg-color'
+import { useDesktopBgColor, useIconLabelBgColor } from '../../../hooks/use-desktop-colors'
+import { useCrtEffect, useFillScreen, useGradientTitlebar, useMonitorFrame } from '../../../hooks/use-display-toggles'
 import { useIsMobile } from '../../../hooks/use-is-mobile'
-import { useMonitorFrame } from '../../../hooks/use-monitor-frame'
 import { areWallpaperSettingsEqual, useWallpaper } from '../../../hooks/use-wallpaper'
+import { useMountEffect } from '../../../lib/react/use-mount-effect'
 import { listWallpaperImages } from '../../../lib/wallpaper-storage'
 import { ModalWindowHost } from '../../../shell/window/modal-window-host'
 import { AppearanceTab } from './appearance-tab'
@@ -48,7 +45,7 @@ export function DisplayProperties({ windowId }: ProcessComponentProps): React.Re
     customWallpapers: [],
   })
 
-  useEffect(() => {
+  useMountEffect(() => {
     let active = true
     listWallpaperImages()
       .then((entries) => {
@@ -59,9 +56,8 @@ export function DisplayProperties({ windowId }: ProcessComponentProps): React.Re
     return () => {
       active = false
     }
-  }, [])
+  })
 
-  // CRT/gradient are applied immediately for live preview; only theme is deferred.
   const hasPendingChanges = form.selectedTheme !== currentThemeId
     || currentCrtEnabled !== form.committedCrtEnabled
     || !areCrtTuningSettingsEqual(currentCrtTuning, form.committedCrtTuning)
@@ -76,7 +72,6 @@ export function DisplayProperties({ windowId }: ProcessComponentProps): React.Re
     if (form.selectedTheme !== currentThemeId) {
       setTheme(form.selectedTheme)
     }
-    // CRT/gradient stay live; wallpaper and colors are committed from the staged form values.
     dispatch({ type: 'SET_COMMITTED_CRT_ENABLED', value: currentCrtEnabled })
     dispatch({ type: 'SET_COMMITTED_CRT_TUNING', value: currentCrtTuning })
     dispatch({ type: 'SET_COMMITTED_MONITOR_FRAME', value: currentMonitorFrame })
@@ -96,7 +91,6 @@ export function DisplayProperties({ windowId }: ProcessComponentProps): React.Re
   }
 
   const handleCancel = (): void => {
-    // Revert any live-previewed changes that were never applied.
     if (currentCrtEnabled !== form.committedCrtEnabled) {
       setCrtEnabled(form.committedCrtEnabled)
     }

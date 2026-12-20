@@ -38,7 +38,6 @@ export function writeStorageItem(area: StorageArea, key: string, value: string):
     storage.setItem(key, value)
   }
   catch {
-    // Storage is best-effort in private mode / quota exhaustion.
   }
 }
 
@@ -52,7 +51,6 @@ export function removeStorageItem(area: StorageArea, key: string): void {
     storage.removeItem(key)
   }
   catch {
-    // ignore
   }
 }
 
@@ -79,7 +77,6 @@ export function writeJsonStorageItem(area: StorageArea, key: string, value: unkn
     writeStorageItem(area, key, JSON.stringify(value))
   }
   catch {
-    // JSON serialization can fail for unexpected caller values.
   }
 }
 

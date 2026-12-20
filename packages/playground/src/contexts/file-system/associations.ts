@@ -3,16 +3,12 @@ import type { VfsNode } from './types'
 import { ICON } from '../../lib/icons'
 import { APP_ID } from '../process/directory'
 
-/** Broad handling category derived from a file's extension. */
 export type FileCategory = 'image' | 'pdf' | 'audio' | 'video' | 'text' | 'other'
 
 export interface FileAssociation {
   category: FileCategory
-  /** Human-readable type label ("PNG Image", "Text Document", …). */
   kind: string
-  /** 16px icon path. */
   icon: string
-  /** App launched on open, when the category is handled. */
   openApp?: AppId
 }
 
@@ -71,7 +67,6 @@ const TEXT_KINDS: Record<string, string> = {
   xml: 'XML Document',
 }
 
-/** Lower-case extension without the dot, or `''` when there is none. */
 export function extensionOf(name: string): string {
   const dot = name.lastIndexOf('.')
   return dot <= 0
@@ -79,7 +74,6 @@ export function extensionOf(name: string): string {
     : name.slice(dot + 1).toLowerCase()
 }
 
-/** Resolve how a file should be labelled, iconed, and opened. */
 export function associate(name: string): FileAssociation {
   const ext = extensionOf(name)
 
@@ -155,12 +149,10 @@ export function associate(name: string): FileAssociation {
   }
 }
 
-/** Category for an existing node, honoring its stored open-app override. */
 export function categoryOf(node: VfsNode): FileCategory {
   return associate(node.name).category
 }
 
-/** The app that should open a node (explicit override, else by extension). */
 export function openAppForNode(node: VfsNode): AppId | undefined {
   return node.openApp ?? associate(node.name).openApp
 }

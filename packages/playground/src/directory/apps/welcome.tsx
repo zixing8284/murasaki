@@ -13,7 +13,7 @@ import {
   WindowStatusBarField,
 } from '@murasaki-io/react98'
 import { useState } from 'react'
-import { STARTUP_ARTWORK_DATA_URL } from '../../shell/startup/startup-artwork-data'
+import { STARTUP_ARTWORK_DATA_URL } from '../../lib/startup-artwork-data'
 import { InactiveClickGuard } from '../../shell/window/inactive-click-guard'
 import { DialogWindow } from '../shared/dialog-window'
 

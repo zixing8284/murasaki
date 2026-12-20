@@ -1,5 +1,6 @@
 import type { CreateFileOptions, FileClipboard, VfsNode } from './types'
 import { assetPath } from '../../lib/asset-path'
+import { request } from '../../lib/http'
 import { openPlaygroundDatabase } from '../../lib/persistence/database'
 import { PLAYGROUND_INDEXED_DB } from '../../lib/persistence/schema'
 import { buildSeedNodes, DEFAULT_PATH, RECYCLE_BIN_PATH } from './seed'
@@ -20,11 +21,6 @@ function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   })
 }
 
-/**
- * Run `executor` inside one transaction and resolve with its return value once
- * the transaction commits. Requests issued by `executor` keep the transaction
- * alive between awaited steps (the standard promise-wrapped IndexedDB pattern).
- */
 async function runTransaction<T>(
   storeNames: string | string[],
   mode: IDBTransactionMode,
@@ -44,7 +40,6 @@ async function runTransaction<T>(
         tx.abort()
       }
       catch {
-        // Transaction may already be finishing.
       }
       database.close()
       reject(error)
@@ -72,7 +67,6 @@ async function runTransaction<T>(
   })
 }
 
-/** Seed the starter tree the first time the store is empty. */
 export async function seedIfEmpty(): Promise<void> {
   const count = await runTransaction(NODES, 'readonly', tx =>
     requestToPromise(tx.objectStore(NODES).count()))
@@ -87,25 +81,21 @@ export async function seedIfEmpty(): Promise<void> {
   })
 }
 
-/** Every node in the store (used to build the folder tree). */
 export function getAllNodes(): Promise<VfsNode[]> {
   return runTransaction(NODES, 'readonly', tx =>
     requestToPromise(tx.objectStore(NODES).getAll() as IDBRequest<VfsNode[]>))
 }
 
-/** Immediate children of a folder, unsorted. */
 export function listChildren(parentPath: string): Promise<VfsNode[]> {
   return runTransaction(NODES, 'readonly', tx =>
     requestToPromise(tx.objectStore(NODES).index('parentPath').getAll(parentPath) as IDBRequest<VfsNode[]>))
 }
 
-/** A single node, or `undefined` when it does not exist. */
 export function getNode(path: string): Promise<VfsNode | undefined> {
   return runTransaction(NODES, 'readonly', tx =>
     requestToPromise(tx.objectStore(NODES).get(path) as IDBRequest<VfsNode | undefined>))
 }
 
-/** Pick a child name that does not collide with an existing sibling. */
 async function uniqueChildName(parentPath: string, desiredName: string): Promise<string> {
   const siblings = await listChildren(parentPath)
   const taken = new Set(siblings.map(child => child.name.toLowerCase()))
@@ -126,7 +116,6 @@ async function uniqueChildName(parentPath: string, desiredName: string): Promise
   }
 }
 
-/** Create an empty folder and return the created node. */
 export async function createFolder(parentPath: string, folderIcon: string, desiredName = 'New Folder'): Promise<VfsNode> {
   const name = await uniqueChildName(parentPath, desiredName)
   const now = Date.now()
@@ -145,7 +134,6 @@ export async function createFolder(parentPath: string, folderIcon: string, desir
   return node
 }
 
-/** Create a file (optionally with a blob) and return the created node. */
 export async function createFile(parentPath: string, options: CreateFileOptions): Promise<VfsNode> {
   const name = await uniqueChildName(parentPath, options.name)
   const now = Date.now()
@@ -174,7 +162,6 @@ export async function createFile(parentPath: string, options: CreateFileOptions)
   return node
 }
 
-/** Overwrite a text file's contents (used by Notepad Save). */
 export async function saveTextFile(path: string, text: string): Promise<VfsNode | undefined> {
   const node = await getNode(path)
   if (!node || node.type !== 'file')
@@ -197,13 +184,11 @@ export async function saveTextFile(path: string, text: string): Promise<VfsNode 
   return updated
 }
 
-/** Collect a node and all of its descendants (read-only). */
 async function collectSubtree(rootPath: string): Promise<VfsNode[]> {
   const all = await getAllNodes()
   return all.filter(node => isAncestorOrSelf(rootPath, node.path))
 }
 
-/** Rename a node, rewriting the paths of every descendant. */
 export async function renameNode(path: string, rawName: string): Promise<VfsNode | undefined> {
   const trimmed = rawName.trim()
   if (!trimmed || trimmed === getName(path))
@@ -213,8 +198,6 @@ export async function renameNode(path: string, rawName: string): Promise<VfsNode
   const newName = await uniqueChildName(parentPath, trimmed)
   const newRoot = joinPath(parentPath, newName)
 
-  // Read the subtree (and any blobs) up front so the write transaction below
-  // performs only synchronous operations and never goes inactive.
   const subtree = await collectSubtree(path)
   const blobs = new Map<string, Blob>()
   for (const node of subtree) {
@@ -254,10 +237,6 @@ export async function renameNode(path: string, rawName: string): Promise<VfsNode
   return getNode(newRoot)
 }
 
-/**
- * Move a node (and its subtree) under a new parent. Optionally stamps recycle
- * metadata (`recycleFrom`), clears it (`restore`), or restores an original name.
- */
 export async function moveNode(path: string, newParentPath: string, options?: {
   desiredName?: string
   recycleFrom?: string
@@ -325,7 +304,6 @@ export async function moveNode(path: string, newParentPath: string, options?: {
   return getNode(newRoot)
 }
 
-/** Copy a complete node subtree, including any stored file blobs. */
 async function copyNode(path: string, newParentPath: string): Promise<VfsNode> {
   const node = await getNode(path)
   if (!node)
@@ -387,7 +365,6 @@ async function copyNode(path: string, newParentPath: string): Promise<VfsNode> {
   return copied
 }
 
-/** Paste a clipboard item into a writable folder. */
 export async function pasteNode(clipboard: FileClipboard, newParentPath: string): Promise<VfsNode> {
   const node = await getNode(clipboard.path)
   if (!node)
@@ -413,7 +390,6 @@ export async function pasteNode(clipboard: FileClipboard, newParentPath: string)
   return moved
 }
 
-/** Soft-delete: move a node into the Recycle Bin, remembering where it was. */
 export async function recycleNode(path: string): Promise<VfsNode | undefined> {
   const node = await getNode(path)
   if (!node || node.system || isAncestorOrSelf(RECYCLE_BIN_PATH, node.path))
@@ -421,7 +397,6 @@ export async function recycleNode(path: string): Promise<VfsNode | undefined> {
   return moveNode(path, RECYCLE_BIN_PATH, { recycleFrom: path })
 }
 
-/** Restore a recycled node to its original location (or My Documents). */
 export async function restoreNode(path: string): Promise<VfsNode | undefined> {
   const node = await getNode(path)
   if (!node || node.parentPath !== RECYCLE_BIN_PATH || !node.originalPath)
@@ -447,10 +422,6 @@ export function readBlob(path: string): Promise<Blob | undefined> {
   })
 }
 
-/**
- * Resolve a file node to a `File` object, from (in order) its stored blob, a
- * bundled `assetUrl`, or inline `textContent`. Returns `null` for placeholders.
- */
 export async function getFile(path: string): Promise<File | null> {
   const node = await getNode(path)
   if (!node || node.type !== 'file')
@@ -464,14 +435,13 @@ export async function getFile(path: string): Promise<File | null> {
 
   if (node.assetUrl) {
     try {
-      const response = await fetch(encodeURI(assetPath(node.assetUrl)))
+      const response = await request(encodeURI(assetPath(node.assetUrl)))
       if (response.ok) {
         const blob = await response.blob()
         return new File([blob], node.name, { type: node.mimeType || blob.type })
       }
     }
     catch {
-      // Fall through to text / null.
     }
   }
 

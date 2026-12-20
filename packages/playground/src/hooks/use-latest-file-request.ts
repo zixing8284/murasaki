@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useRef } from 'react'
+import { useMountEffect } from '../lib/react/use-mount-effect'
 
 export function useLatestFileRequest(): {
   begin: () => number
   isCurrent: (request: number) => boolean
 } {
   const sequenceRef = useRef(0)
-  const begin = useCallback(() => ++sequenceRef.current, [])
-  const isCurrent = useCallback((request: number) => request === sequenceRef.current, [])
 
-  useEffect(() => () => {
+  useMountEffect(() => () => {
     sequenceRef.current++
-  }, [])
+  })
 
-  return { begin, isCurrent }
+  return {
+    begin: () => ++sequenceRef.current,
+    isCurrent: request => request === sequenceRef.current,
+  }
 }

@@ -1,5 +1,5 @@
-import { useCallback, useSyncExternalStore } from 'react'
-import { PLAYGROUND_STORAGE_KEYS, readJsonStorageItem, writeJsonStorageItem } from '../lib/persistence'
+import { createJsonStore, PLAYGROUND_STORAGE_KEYS } from '../lib/persistence'
+import { usePersistedStore } from '../lib/react/use-persisted-store'
 
 export interface CrtTuningSettings {
   scanlineOpacity: number
@@ -15,38 +15,24 @@ const defaultCrtTuningSettings: CrtTuningSettings = {
   rollOpacity: 0.08,
 }
 
-interface StoredCrtTuningSettings {
-  scanlineOpacity: number
-  jitterAmount: number
-  rollDuration: number
-  rollOpacity: number
-}
-
-const listenersByKey = new Map<string, Set<() => void>>()
-
-function listenersFor(key: string): Set<() => void> {
-  let set = listenersByKey.get(key)
-  if (!set) {
-    set = new Set()
-    listenersByKey.set(key, set)
-  }
-  return set
-}
-
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-function parseStoredCrtTuningSettings(value: unknown): StoredCrtTuningSettings | null {
+function normalizeCrtTuningSettings(settings: CrtTuningSettings): CrtTuningSettings {
+  return {
+    scanlineOpacity: clamp(settings.scanlineOpacity, 0, 0.6),
+    jitterAmount: clamp(settings.jitterAmount, 0, 2),
+    rollDuration: clamp(settings.rollDuration, 8, 40),
+    rollOpacity: clamp(settings.rollOpacity, 0, 0.25),
+  }
+}
+
+function parseStoredCrtTuningSettings(value: unknown): CrtTuningSettings | null {
   if (!value || typeof value !== 'object')
     return null
 
-  const {
-    scanlineOpacity,
-    jitterAmount,
-    rollDuration,
-    rollOpacity,
-  } = value as Partial<StoredCrtTuningSettings>
+  const { scanlineOpacity, jitterAmount, rollDuration, rollOpacity } = value as Partial<CrtTuningSettings>
 
   if (
     typeof scanlineOpacity !== 'number'
@@ -61,25 +47,20 @@ function parseStoredCrtTuningSettings(value: unknown): StoredCrtTuningSettings |
     return null
   }
 
-  return {
-    scanlineOpacity: clamp(scanlineOpacity, 0, 0.6),
-    jitterAmount: clamp(jitterAmount, 0, 2),
-    rollDuration: clamp(rollDuration, 8, 40),
-    rollOpacity: clamp(rollOpacity, 0, 0.25),
-  }
+  return normalizeCrtTuningSettings({
+    scanlineOpacity,
+    jitterAmount,
+    rollDuration,
+    rollOpacity,
+  })
 }
 
-function readSettings(): CrtTuningSettings {
-  return readJsonStorageItem(
-    'local',
-    PLAYGROUND_STORAGE_KEYS.crtTuning,
-    parseStoredCrtTuningSettings,
-  ) ?? defaultCrtTuningSettings
-}
-
-function emit(key: string): void {
-  for (const listener of listenersFor(key)) listener()
-}
+const crtTuningStore = createJsonStore(
+  PLAYGROUND_STORAGE_KEYS.crtTuning,
+  defaultCrtTuningSettings,
+  parseStoredCrtTuningSettings,
+  normalizeCrtTuningSettings,
+)
 
 export function areCrtTuningSettingsEqual(a: CrtTuningSettings, b: CrtTuningSettings): boolean {
   return a.scanlineOpacity === b.scanlineOpacity
@@ -89,36 +70,5 @@ export function areCrtTuningSettingsEqual(a: CrtTuningSettings, b: CrtTuningSett
 }
 
 export function useCrtTuning(): [CrtTuningSettings, (nextSettings: CrtTuningSettings) => void] {
-  const storageKey = PLAYGROUND_STORAGE_KEYS.crtTuning
-
-  const subscribe = useCallback((callback: () => void) => {
-    const set = listenersFor(storageKey)
-    set.add(callback)
-    return () => {
-      set.delete(callback)
-    }
-  }, [storageKey])
-
-  const getSnapshot = useCallback((): string => {
-    return JSON.stringify(readSettings())
-  }, [])
-
-  const defaultSerialized = JSON.stringify(defaultCrtTuningSettings)
-  const getServerSnapshot = useCallback((): string => defaultSerialized, [defaultSerialized])
-
-  const serialized = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
-  const settings: CrtTuningSettings = parseStoredCrtTuningSettings(JSON.parse(serialized) as unknown) ?? defaultCrtTuningSettings
-
-  const setSettings = (nextSettings: CrtTuningSettings): void => {
-    const normalized = {
-      scanlineOpacity: clamp(nextSettings.scanlineOpacity, 0, 0.6),
-      jitterAmount: clamp(nextSettings.jitterAmount, 0, 2),
-      rollDuration: clamp(nextSettings.rollDuration, 8, 40),
-      rollOpacity: clamp(nextSettings.rollOpacity, 0, 0.25),
-    } satisfies StoredCrtTuningSettings
-    writeJsonStorageItem('local', storageKey, normalized)
-    emit(storageKey)
-  }
-
-  return [settings, setSettings]
+  return usePersistedStore(crtTuningStore)
 }

@@ -1,5 +1,6 @@
 import type { Track } from '../media-manager'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useLatest } from '../../../../lib/react/use-latest'
+import { useSync } from '../../../../lib/react/use-sync'
 
 interface MediaSessionOptions {
   track: Track | null
@@ -26,14 +27,10 @@ function updatePosition(session: MediaSession, state?: MediaPositionState): void
 }
 
 export function useMediaSession(options: MediaSessionOptions): void {
-  const callbacksRef = useRef(options)
+  const callbacksRef = useLatest(options)
   const { track, playing, currentTime, duration, playbackRate } = options
-  const hasTrack = track !== null
-  useLayoutEffect(() => {
-    callbacksRef.current = options
-  })
 
-  useEffect(() => {
+  useSync(track !== null, (hasTrack) => {
     if (!hasTrack || !('mediaSession' in navigator))
       return
     const session = navigator.mediaSession
@@ -83,48 +80,53 @@ export function useMediaSession(options: MediaSessionOptions): void {
       session.playbackState = 'none'
       updatePosition(session)
     }
-  }, [hasTrack])
+  })
 
-  useEffect(() => {
-    if (!track || !('mediaSession' in navigator))
+  useSync(track, (current) => {
+    if (!current || !('mediaSession' in navigator))
       return
     if (typeof MediaMetadata === 'undefined')
       return
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: track.title,
-      artist: track.artist,
-      album: track.album,
-      artwork: track.artwork
+      title: current.title,
+      artist: current.artist,
+      album: current.album,
+      artwork: current.artwork
         ? [
-            { src: track.artwork },
+            { src: current.artwork },
           ]
         : [],
     })
-  }, [track])
+  })
 
-  useEffect(() => {
-    if (track && 'mediaSession' in navigator)
-      navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'
-  }, [track, playing])
+  useSync(
+    track
+      ? playing
+      : null,
+    (isPlaying) => {
+      if (isPlaying !== null && 'mediaSession' in navigator)
+        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'
+    },
+  )
 
-  useEffect(() => {
-    if (!track || !('mediaSession' in navigator))
-      return
-    if (!Number.isFinite(duration) || duration <= 0) {
-      updatePosition(navigator.mediaSession)
-      return
-    }
-    updatePosition(navigator.mediaSession, {
-      duration,
-      playbackRate,
-      position: Math.max(0, Math.min(Number.isFinite(currentTime)
-        ? currentTime
-        : 0, duration)),
-    })
-  }, [
-    track,
-    currentTime,
-    duration,
-    playbackRate,
-  ])
+  useSync(
+    track
+      ? `${currentTime}|${duration}|${playbackRate}`
+      : null,
+    (positionKey) => {
+      if (positionKey === null || !('mediaSession' in navigator))
+        return
+      if (!Number.isFinite(duration) || duration <= 0) {
+        updatePosition(navigator.mediaSession)
+        return
+      }
+      updatePosition(navigator.mediaSession, {
+        duration,
+        playbackRate,
+        position: Math.max(0, Math.min(Number.isFinite(currentTime)
+          ? currentTime
+          : 0, duration)),
+      })
+    },
+  )
 }

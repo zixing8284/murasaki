@@ -1,64 +1,46 @@
-import { useEffect } from 'react'
+import type { Cancel } from '../lib/timing'
+import { useRef } from 'react'
+import { useEventListener } from '../lib/react/use-event-listener'
+import { useSync } from '../lib/react/use-sync'
+import { scheduleTimeout } from '../lib/timing'
 
-/**
- * Sets a `data-zooming` attribute on `<html>` while the user is actively
- * pinch-zooming with a macOS trackpad.
- *
- * Page zoom forces the browser to re-rasterize the page every frame. Full-screen
- * CRT overlays (jitter/roll transforms) keep animating during that window and
- * compete with the zoom for compositor time. Pausing them for the duration of
- * the gesture removes avoidable churn without any lasting visual change — the
- * effect resumes as soon as the fingers stop.
- *
- * Purely imperative (no React state) so it never re-renders the tree mid-gesture,
- * and the wheel listener is passive so native zoom is untouched.
- */
+const IDLE_WINDOW_MS = 180
+
 export function usePinchZoomPause(enabled: boolean): void {
-  useEffect(() => {
-    if (!enabled)
-      return
+  const activeRef = useRef(false)
+  const cancelIdleRef = useRef<Cancel | undefined>(undefined)
 
-    const root = document.documentElement
-    let timeout = 0
-    let active = false
-
-    const clear = (): void => {
-      if (active) {
-        active = false
-        root.removeAttribute('data-zooming')
-      }
+  const clear = (): void => {
+    cancelIdleRef.current?.()
+    cancelIdleRef.current = undefined
+    if (activeRef.current) {
+      activeRef.current = false
+      document.documentElement.removeAttribute('data-zooming')
     }
+  }
 
-    const mark = (): void => {
-      if (!active) {
-        active = true
-        root.setAttribute('data-zooming', '')
-      }
-      window.clearTimeout(timeout)
-      // Wheel-based pinch has no explicit "end", so debounce a short idle window.
-      timeout = window.setTimeout(clear, 180)
+  const mark = (): void => {
+    if (!activeRef.current) {
+      activeRef.current = true
+      document.documentElement.setAttribute('data-zooming', '')
     }
+    cancelIdleRef.current?.()
+    cancelIdleRef.current = scheduleTimeout(clear, IDLE_WINDOW_MS)
+  }
 
-    // Chrome/Edge on macOS report trackpad pinch as ctrl+wheel.
-    const onWheel = (event: WheelEvent): void => {
-      if (event.ctrlKey)
-        mark()
-    }
-    // Safari/WebKit fire non-standard gesture events for pinch.
-    const onGesture = (): void => mark()
+  const target = enabled
+    ? window
+    : null
 
-    window.addEventListener('wheel', onWheel, { passive: true })
-    window.addEventListener('gesturestart', onGesture)
-    window.addEventListener('gesturechange', onGesture)
-    window.addEventListener('gestureend', onGesture)
+  useEventListener(target, 'wheel', (event) => {
+    if (event.ctrlKey)
+      mark()
+  }, { passive: true })
+  useEventListener(target, 'gesturestart', mark)
+  useEventListener(target, 'gesturechange', mark)
+  useEventListener(target, 'gestureend', mark)
 
-    return () => {
-      window.clearTimeout(timeout)
-      window.removeEventListener('wheel', onWheel)
-      window.removeEventListener('gesturestart', onGesture)
-      window.removeEventListener('gesturechange', onGesture)
-      window.removeEventListener('gestureend', onGesture)
-      clear()
-    }
-  }, [enabled])
+  useSync(enabled, isEnabled => isEnabled
+    ? clear
+    : undefined)
 }

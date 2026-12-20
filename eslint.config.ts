@@ -1,4 +1,5 @@
 import antfu from '@antfu/eslint-config'
+import { playgroundGuardrails } from './eslint-rules/playground-guardrails.ts'
 
 export default antfu({
   type: 'lib',
@@ -21,4 +22,9 @@ export default antfu({
   rules: {
     'react-refresh/only-export-components': 'off',
   },
-})
+}, {
+  files: ['eslint-rules/tests/**/*.ts'],
+  rules: {
+    'test/no-import-node-test': 'off',
+  },
+}, ...playgroundGuardrails())

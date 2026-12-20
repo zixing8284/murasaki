@@ -1,3 +1,6 @@
+import type { Cancel } from '../../../lib/timing'
+import { scheduleTimeout } from '../../../lib/timing'
+
 export interface Track {
   id: string
   title: string
@@ -20,11 +23,8 @@ export interface MediaState {
   volume: number
   muted: boolean
   hasVideo: boolean
-  /** Intrinsic video width in px (0 for audio or before metadata). */
   videoWidth: number
-  /** Intrinsic video height in px (0 for audio or before metadata). */
   videoHeight: number
-  /** Current playback speed multiplier (1 = normal). */
   playbackRate: number
 }
 
@@ -37,7 +37,7 @@ export class MediaManager {
   private mediaElement: HTMLMediaElement | null = null
   private currentSrc = ''
   private desiredPlaybackRate = 1
-  private loadTimeoutId: number | null = null
+  private cancelLoadTimeout: Cancel | null = null
   private listeners: Set<StateChangeListener> = new Set()
   private eventCleanup: (() => void) | null = null
   private state: MediaState = {
@@ -98,17 +98,15 @@ export class MediaManager {
   }
 
   private clearLoadTimeout(): void {
-    if (this.loadTimeoutId != null) {
-      window.clearTimeout(this.loadTimeoutId)
-      this.loadTimeoutId = null
-    }
+    this.cancelLoadTimeout?.()
+    this.cancelLoadTimeout = null
   }
 
   private startLocalLoadTimeout(track: Track): void {
     this.clearLoadTimeout()
     if (!track.url.startsWith('blob:'))
       return
-    this.loadTimeoutId = window.setTimeout(() => {
+    this.cancelLoadTimeout = scheduleTimeout(() => {
       const el = this.mediaElement
       if (!el)
         return
@@ -163,7 +161,6 @@ export class MediaManager {
       const videoHeight = 'videoHeight' in el
         ? videoEl.videoHeight
         : 0
-      // A fresh media element resets playbackRate to 1 on source load; reapply.
       el.playbackRate = this.desiredPlaybackRate
       this.updateState({
         duration: el.duration || 0,

@@ -1,16 +1,16 @@
 import type { CSSProperties, ReactElement } from 'react'
 import type { VfsNode } from '../../../contexts/file-system'
 import type { SortKey, SortState } from './sort'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { IconTile } from '../../../components/icon-tile'
 import { useVfsImageSrc } from '../../../contexts/file-system'
 import { assetPath } from '../../../lib/asset-path'
 import { getLargeIconPath } from '../../../lib/icons'
+import { useMountEffect } from '../../../lib/react/use-mount-effect'
 import { formatModified, formatSize } from './filesystem'
 
 export type FileGridView = 'large' | 'small' | 'list' | 'details' | 'thumbnails'
 
-/** Inline editor shown over a node's label while renaming. */
 function RenameInput({ initial, onCommit, onCancel }: {
   initial: string
   onCommit: (value: string) => void
@@ -20,19 +20,17 @@ function RenameInput({ initial, onCommit, onCancel }: {
   const ref = useRef<HTMLInputElement>(null)
   const doneRef = useRef(false)
 
-  useEffect(() => {
+  useMountEffect(() => {
     const input = ref.current
     if (!input)
       return
     input.focus()
-    // Select the base name (not the extension), matching Explorer.
     const dot = initial.lastIndexOf('.')
     input.setSelectionRange(0, dot > 0
       ? dot
       : initial.length)
-  }, [initial])
+  })
 
-  // Enter and blur both fire; guard so the rename only commits once.
   const commit = (next: string): void => {
     if (doneRef.current)
       return
@@ -71,7 +69,6 @@ function RenameInput({ initial, onCommit, onCancel }: {
   )
 }
 
-/** Image preview for the Thumbnails view, falling back to the 32px icon. */
 function Thumbnail({ node }: { node: VfsNode }): ReactElement {
   const imageNode = node.mimeType?.startsWith('image/')
     ? node
@@ -146,7 +143,6 @@ function IconItem({ node, view, selected, cut, renaming, onSelect, onOpen, onRen
   )
 }
 
-// Shared column widths so the Details header and every row line up.
 const DETAILS_COLUMNS: CSSProperties = {
   gridTemplateColumns: 'minmax(180px, 1fr) 90px 150px 150px',
 }
@@ -287,8 +283,6 @@ export function FileGrid({
     )
   }
 
-  // Icon views. `large`/`small`/`thumbnails` flow left-to-right and wrap;
-  // `list` fills top-to-bottom into columns so it needs a bounded height.
   const containerClass
     = view === 'large'
       ? 'flex min-h-full w-full content-start flex-wrap gap-1 p-2'

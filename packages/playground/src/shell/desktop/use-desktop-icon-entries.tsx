@@ -18,12 +18,6 @@ export interface IconEntry {
 
 const DESKTOP_MEDIA_ICON = assetPath(DESKTOP_MEDIA_ICON_PATH)
 
-/**
- * Builds the ordered list of desktop icons: registry apps first (in registry
- * order), then the Recycle Bin, then user-imported media files. Each entry
- * carries its label, glyph, open action, and optional preload hint; the desktop
- * assigns their grid cells separately via `resolveDesktopLayout`.
- */
 export function useDesktopIconEntries(): IconEntry[] {
   const { open } = useProcessActions()
   const { items, requestOpenInMediaPlayer } = useDesktopFiles()

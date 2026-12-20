@@ -2,11 +2,8 @@ import type { CreateFileOptions, FileClipboard, VfsNode } from './types'
 import { createContext } from 'react'
 
 export interface FileSystemContextValue {
-  /** True until the starter tree has been seeded. */
   loading: boolean
-  /** Bumped on every mutation so views can re-fetch. */
   revision: number
-  /** Explorer's in-memory clipboard, shared by all open Explorer windows. */
   clipboard: FileClipboard | null
   setClipboard: (clipboard: FileClipboard | null) => void
   paste: (parentPath: string) => Promise<VfsNode>

@@ -1,32 +1,7 @@
-/**
- * Central registry of playground static assets.
- *
- * All `/icons/...` and `/wallpaper/...` paths shared across the shell live here
- * so:
- *   - One source of truth feeds both the components that render the icon
- *     and the startup preloader that warms them.
- *   - The build-time `playground-assets.json` manifest can group these
- *     paths into "critical" (needed for first paint of the desktop /
- *     start menu) and "warm" (background prefetch for window content).
- *
- * Paths are public-root absolute (start with `/`). Resolve them through
- * `assetPath()` before assigning to `src` so subpath deployments
- * (e.g. GitHub Pages `/murasaki/`) work.
- */
-
-/** Public manifest path emitted by the build-time Vite plugin. */
 export const ASSET_MANIFEST_PUBLIC_PATH = '/playground-assets.json'
-
-// ---------------------------------------------------------------------------
-// Desktop / wallpaper
-// ---------------------------------------------------------------------------
 
 export const DESKTOP_WALLPAPER_IMAGE = '/wallpaper/animspace.gif'
 export const DESKTOP_MEDIA_ICON = '/icons/folder-my-docs-32.png'
-
-// ---------------------------------------------------------------------------
-// Taskbar
-// ---------------------------------------------------------------------------
 
 export const NETWORK_ONLINE_ICONS = [
   '/icons/network-partial-on-off-16.png',
@@ -38,10 +13,6 @@ export const NETWORK_OFFLINE_ICON = '/icons/network-disconnected-16.png'
 
 export const VOLUME_ICON = '/icons/volume-on-16.png'
 export const VOLUME_MUTED_ICON = '/icons/volume-muted-16.png'
-
-// ---------------------------------------------------------------------------
-// Internet Explorer toolbar
-// ---------------------------------------------------------------------------
 
 export const IE_TOOLBAR_ICONS = {
   favorites: '/icons/favorites-16.png',
@@ -55,18 +26,12 @@ export const IE_TOOLBAR_ICONS = {
   windows: '/icons/windows-logo-16.png',
 } as const
 
-// ---------------------------------------------------------------------------
-// Misc preview / app surfaces
-// ---------------------------------------------------------------------------
-
 export const PREVIEW_TASKBAR_LOGO = '/icons/windows-logo-16.png'
 export const THEME_PREVIEW_RECYCLE_BIN = '/icons/recycle-bin-32.png'
 export const MEDIA_PLAYER_EMPTY_BACKGROUND = '/icons/media/mediaplayer-bg.png'
 
-/** Static Windows 98 Taskbar Properties preview image (271×128). */
 export const TASKBAR_SETTINGS_PREVIEW = '/icons/taskbar-settings.png'
 
-/** Windows 98 Explorer toolbar glyphs (20×20). */
 export const EXPLORER_TOOLBAR_ICONS = {
   back: '/icons/explorer/back.png',
   backDisabled: '/icons/explorer/back-disabled.png',
@@ -82,10 +47,6 @@ export const EXPLORER_TOOLBAR_ICONS = {
   search: '/icons/search-file-16.png',
 } as const
 
-// ---------------------------------------------------------------------------
-// System cursors
-// ---------------------------------------------------------------------------
-
 export const SYSTEM_CURSORS = [
   '/cursor/normal.cur',
   '/cursor/busy.cur',
@@ -98,7 +59,6 @@ export const SYSTEM_CURSORS = [
   '/cursor/nwse-resize.cur',
 ] as const
 
-/** De-duplicate while preserving insertion order. */
 export function uniquePaths(paths: readonly (string | undefined | null)[]): string[] {
   const seen = new Set<string>()
   for (const path of paths) {

@@ -1,18 +1,5 @@
-/**
- * Interaction boundary for Webamp's embedded window manager.
- *
- * Webamp mixes React element handlers with document/window listeners.
- * Most controls clean up on regular `mouseup` / `touchend`, but the
- * marquee drag handler in the vendored bundle listens for the typo event
- * `touseup` instead of `mouseup`. Because the player is embedded inside
- * a pointer-events-transparent host, releases can also land on the
- * desktop or another window. This hook normalizes that boundary: any
- * interaction that starts inside Webamp gets a guaranteed release/cancel
- * signal even if it ends outside the host, on blur, or during unmount.
- */
-
 import type { RefObject } from 'react'
-import { useEffect } from 'react'
+import { useMountEffect } from '../../../lib/react/use-mount-effect'
 
 type InteractionKind = 'mouse' | 'touch'
 
@@ -49,7 +36,7 @@ function dispatchTouchEndFallback(): void {
 export function useWebampInteractionBoundary(
   containerRef: RefObject<HTMLDivElement | null>,
 ): void {
-  useEffect(() => {
+  useMountEffect(() => {
     const host = containerRef.current
     if (!host)
       return
@@ -69,9 +56,6 @@ export function useWebampInteractionBoundary(
         return
 
       if (interaction.kind === 'mouse') {
-        // Webamp's marquee cleanup listens for the misspelled custom
-        // document event `touseup`. Dispatch it for every mouse release
-        // that began inside Webamp; inactive listeners simply ignore it.
         dispatchWebampMouseRelease()
       }
       else {
@@ -118,7 +102,7 @@ export function useWebampInteractionBoundary(
       window.removeEventListener('blur', onCancel)
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
-  }, [containerRef])
+  })
 }
 
 export { useWebampInteractionBoundary as useWebampPointerCleanup }

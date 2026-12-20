@@ -5,7 +5,7 @@ import {
   ContextMenu,
   ContextMenuTrigger,
 } from '@murasaki-io/react98'
-import { useCallback, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useDesktopFiles } from '../../contexts/desktop-files/hooks'
 import { CELL_HEIGHT, CELL_WIDTH, COLUMN_GAP, DESKTOP_PADDING, ROW_GAP } from '../../contexts/desktop-layout/context'
 import { resolveDesktopLayout } from '../../contexts/desktop-layout/grid-math'
@@ -47,7 +47,7 @@ export function Desktop(): ReactElement {
 
   const { desktopRef, desktopEl, gridRows, setGridEl } = useDesktopGridRows(gridRef)
 
-  const clearDragPreview = useCallback(() => setDragPreview(null), [])
+  const clearDragPreview = (): void => setDragPreview(null)
   const { selectedIconIds, setSelectedIconIds, selectionRect, handleIconSelect } = useDesktopSelection({
     desktopRef,
     desktopEl,
@@ -56,11 +56,6 @@ export function Desktop(): ReactElement {
 
   const iconEntries = useDesktopIconEntries()
 
-  // Every icon is assigned a concrete, collision-free grid cell up front:
-  // dragged icons keep their stored position, the rest are auto-placed
-  // column-first. Because positions are fully known in JS, occupancy checks are
-  // exact and dragging one icon never reflows the others — a vacated cell simply
-  // stays empty, matching the classic Windows desktop.
   const resolvedLayout: GridLayout = resolveDesktopLayout(
     iconEntries.map(entry => entry.id),
     positions,
@@ -103,7 +98,6 @@ export function Desktop(): ReactElement {
       await refresh()
     }
     catch {
-      // refresh error is non-critical
     }
     setRefreshing(false)
   }
@@ -151,8 +145,6 @@ export function Desktop(): ReactElement {
           })}
           {selectionBox && (selectionBox.width > SELECTION_THRESHOLD || selectionBox.height > SELECTION_THRESHOLD) && (
             <div
-              // No positive z-index: the marquee stays on the desktop layer,
-              // below the windows (which use positive stack-order z-indexes).
               className="absolute pointer-events-none"
               style={{
                 ...selectionBoxStyle,

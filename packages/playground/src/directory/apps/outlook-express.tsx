@@ -12,10 +12,14 @@ import {
   WindowStatusBar,
   WindowStatusBarField,
 } from '@murasaki-io/react98'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useProcessActions } from '../../contexts/process/hooks'
 import { assetPath } from '../../lib/asset-path'
+import { request } from '../../lib/http'
 import { ICON } from '../../lib/icons'
+import { useLatest } from '../../lib/react/use-latest'
+import { useMountEffect } from '../../lib/react/use-mount-effect'
+import { scheduleFrame } from '../../lib/timing'
 import { InactiveClickGuard } from '../../shell/window/inactive-click-guard'
 import { ModalWindow } from '../../shell/window/modal-window'
 import { ModalWindowHost } from '../../shell/window/modal-window-host'
@@ -24,6 +28,44 @@ import { DialogWindow } from '../shared/dialog-window'
 const DEFAULT_TO = 'zixing8284@gmail.com'
 const API_ORIGIN = import.meta.env.VITE_COMMUNITY_API_ORIGIN?.replace(/\/+$/, '') ?? ''
 const TURNSTILE_SITE_KEY = '0x4AAAAAAGhV7jyYgKgejQ7k'
+
+interface MailPayload {
+  replyTo: string
+  subject: string
+  body: string
+  turnstileToken: string
+}
+
+type MailOutcome = { ok: true } | { ok: false, message: string }
+
+function mailFailureMessage(status: number): string {
+  if (status === 400)
+    return 'Check your email address and message.'
+  if (status === 403)
+    return 'Verification failed. Please try again.'
+  if (status === 429)
+    return 'Mail limit reached. Please try again later.'
+  return 'Could not send. Please try again later.'
+}
+
+async function sendMail(payload: MailPayload): Promise<MailOutcome> {
+  try {
+    const response = await request(`${API_ORIGIN}/api/community/mail`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    return response.ok
+      ? { ok: true }
+      : {
+          ok: false,
+          message: mailFailureMessage(response.status),
+        }
+  }
+  catch {
+    return { ok: false, message: 'Could not send. Check your connection and try again.' }
+  }
+}
 
 interface TurnstileApi {
   render: (container: HTMLElement, options: {
@@ -77,29 +119,31 @@ function TurnstileWidget({ onToken, widgetIdRef }: {
   onToken: (token: string) => void
   widgetIdRef: React.RefObject<string | null>
 }): ReactElement {
-  const containerRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const onTokenRef = useLatest(onToken)
 
-  useEffect(() => {
+  const mountWidget = (container: HTMLDivElement | null): (() => void) | undefined => {
+    if (!container)
+      return
     let active = true
     let api: TurnstileApi | undefined
     let id: string | undefined
     void loadTurnstile().then((loaded) => {
-      if (!active || !containerRef.current)
+      if (!active)
         return
       api = loaded
-      id = loaded.render(containerRef.current, {
+      id = loaded.render(container, {
         'sitekey': TURNSTILE_SITE_KEY,
         'action': 'outlook_mail',
         'size': 'flexible',
         'callback': (token) => {
           setError(false)
-          onToken(token)
+          onTokenRef.current(token)
         },
-        'expired-callback': () => onToken(''),
+        'expired-callback': () => onTokenRef.current(''),
         'error-callback': () => {
-          onToken('')
+          onTokenRef.current('')
           setError(true)
         },
       })
@@ -115,11 +159,11 @@ function TurnstileWidget({ onToken, widgetIdRef }: {
         api.remove(id)
       widgetIdRef.current = null
     }
-  }, [attempt, onToken, widgetIdRef])
+  }
 
   return (
     <div className="shrink-0 bg-(--button-face) px-2 py-1">
-      <div ref={containerRef} />
+      <div key={attempt} ref={mountWidget} />
       {error && (
         <div role="alert">
           Verification unavailable.
@@ -176,9 +220,7 @@ function SendResultDialog({ result, onClose }: {
 }): ReactElement {
   const okRef = useRef<HTMLButtonElement>(null)
 
-  useEffect(() => {
-    okRef.current?.focus()
-  }, [])
+  useMountEffect(() => okRef.current?.focus())
 
   return (
     <ModalWindow
@@ -227,7 +269,7 @@ export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElemen
 
   const closeResult = (): void => {
     setResult(null)
-    requestAnimationFrame(() => sendButtonRef.current?.focus())
+    scheduleFrame(() => sendButtonRef.current?.focus())
   }
 
   const handleSend = async (): Promise<void> => {
@@ -244,40 +286,24 @@ export function OutlookExpress({ windowId }: ProcessComponentProps): ReactElemen
     sendingRef.current = true
     setPending(true)
     setStatus('Sending...')
-    try {
-      const response = await fetch(`${API_ORIGIN}/api/community/mail`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          replyTo,
-          subject,
-          body,
-          turnstileToken: token,
-        }),
-      })
-      if (!response.ok) {
-        showError(response.status === 400
-          ? 'Check your email address and message.'
-          : response.status === 403
-            ? 'Verification failed. Please try again.'
-            : response.status === 429
-              ? 'Mail limit reached. Please try again later.'
-              : 'Could not send. Please try again later.')
-        return
-      }
+    const outcome = await sendMail({
+      replyTo,
+      subject,
+      body,
+      turnstileToken: token,
+    })
+    if (outcome.ok) {
       setStatus('Message submitted.')
       setResult({ kind: 'success', message: 'Your message was submitted. Delivery is not guaranteed.' })
     }
-    catch {
-      showError('Could not send. Check your connection and try again.')
+    else {
+      showError(outcome.message)
     }
-    finally {
-      setToken('')
-      if (widgetIdRef.current)
-        window.turnstile?.reset(widgetIdRef.current)
-      sendingRef.current = false
-      setPending(false)
-    }
+    setToken('')
+    if (widgetIdRef.current)
+      window.turnstile?.reset(widgetIdRef.current)
+    sendingRef.current = false
+    setPending(false)
   }
 
   const handleNew = (): void => {

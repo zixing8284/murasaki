@@ -1,7 +1,7 @@
 import type { RefObject } from 'react'
 import type { DesktopLayoutContextValue, GridLayout } from '../../contexts/desktop-layout'
 import type { ShellInputPoint, ShellInputSession, ShellInputSurface } from '../input/shell-input-registry'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { calcGridDropDelta } from '../../contexts/desktop-layout'
 import { getScreenFromLocalMatrix, scaleMagnitude } from '../input/geometry'
 import { useShellInputSurface } from '../input/shell-input-registry'
@@ -48,11 +48,6 @@ export interface UseDesktopIconDragOptions {
 }
 
 export interface UseDesktopIconDragReturn {
-  /**
-   * Set to `true` by the drag handler when a real drop occurred so the next
-   * click can be ignored. The consumer is expected to flip it back to false
-   * inside its onClick handler.
-   */
   suppressClickRef: RefObject<boolean>
   setIconRef: (el: HTMLDivElement | null) => void
 }
@@ -94,14 +89,6 @@ function buildDragItems(
   return items
 }
 
-/**
- * Drives desktop-icon drag interactions: pointer threshold, live offset,
- * grid drop computation, and full event-listener teardown on every exit
- * path (pointerup, pointercancel, blur, visibility hidden, unmount).
- *
- * Centralising this logic keeps the component focused on rendering and
- * makes it easier to reason about cleanup on edge cases.
- */
 export function useDesktopIconDrag({
   id,
   col,
@@ -125,18 +112,13 @@ export function useDesktopIconDrag({
     setIconElement(el)
   }
 
-  const beginDrag = useCallback((point: ShellInputPoint): ShellInputSession | null => {
+  const beginDrag = (point: ShellInputPoint): ShellInputSession | null => {
     const iconEl = iconRef.current
-    // The desktop layout assigns every icon an explicit grid cell, so a missing
-    // col/row means this icon isn't placed yet and can't be dragged.
     if (!iconEl || col === undefined || row === undefined)
       return null
 
     iconEl.focus({ preventScroll: true })
 
-    // The desktop is uniformly scaled by a `transform: scale()` ancestor, so
-    // client-space pointer deltas must be divided by the scale to land in the
-    // desktop's own logical pixels (grid cells, drag-preview translate).
     const scale = scaleMagnitude(getScreenFromLocalMatrix(iconEl))
 
     const isSelected = selectedIds.includes(id)
@@ -190,10 +172,6 @@ export function useDesktopIconDrag({
         moved[item.id] = target
       }
 
-      // `positions` is the full resolved layout (every icon has a cell), so
-      // persisting it together with the moves pins the untouched icons in place.
-      // Vacated cells stay empty instead of triggering a reflow — the dragged
-      // icon moves and nothing else shifts, matching the classic desktop.
       setPositions({
         ...positions,
         ...moved,
@@ -239,30 +217,16 @@ export function useDesktopIconDrag({
       },
       onCancel: finish,
     }
-  }, [
-    col,
-    gridRef,
-    id,
-    isCellOccupied,
-    onDragPreviewChange,
-    onOpen,
-    onSelect,
-    positions,
-    row,
-    selectedIds,
-    setPositions,
-  ])
+  }
 
-  const surface = useMemo<ShellInputSurface | null>(() => {
-    if (!iconElement)
-      return null
-    return {
-      id: `desktop-icon:${id}`,
-      element: iconElement,
-      priority: 1000,
-      onStart: beginDrag,
-    }
-  }, [beginDrag, iconElement, id])
+  const surface: ShellInputSurface | null = iconElement
+    ? {
+        id: `desktop-icon:${id}`,
+        element: iconElement,
+        priority: 1000,
+        onStart: beginDrag,
+      }
+    : null
 
   useShellInputSurface(surface)
 

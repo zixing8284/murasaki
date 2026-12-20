@@ -26,7 +26,6 @@ export function ThemePreview({ themeId, gradientTitlebar = true }: ThemePreviewP
       className={`relative h-65 overflow-hidden border border-(--button-dk-shadow) bg-(--background) ${gradientTitlebar ? '' : '[--gradient-active-title:var(--active-title)] [--gradient-inactive-title:var(--inactive-title)]'}`}
       data-theme={themeId}
     >
-      {/* Desktop icon */}
       <div className="absolute top-2 left-2 flex flex-col items-center gap-0.5">
         <img
           src={assetPath(THEME_PREVIEW_RECYCLE_BIN)}
@@ -38,7 +37,6 @@ export function ThemePreview({ themeId, gradientTitlebar = true }: ThemePreviewP
         </span>
       </div>
 
-      {/* Inactive Window — with content area + scrollbar */}
       <Window active={false} positioning="absolute" maximizable={false}>
         <WindowFrame className="top-3 left-13 w-68 min-w-0! min-h-0!">
           <WindowTitleBar>
@@ -57,7 +55,6 @@ export function ThemePreview({ themeId, gradientTitlebar = true }: ThemePreviewP
         </WindowFrame>
       </Window>
 
-      {/* Active Window — overlaps Inactive, offset down-right */}
       <Window active positioning="absolute" maximizable={false}>
         <WindowFrame className="top-9 left-14 w-68 min-w-0! min-h-0!">
           <WindowTitleBar>
@@ -69,14 +66,12 @@ export function ThemePreview({ themeId, gradientTitlebar = true }: ThemePreviewP
             </WindowButtons>
           </WindowTitleBar>
 
-          {/* Menu bar: Normal | Disabled | Selected */}
           <div className="h-4 flex items-center gap-0 px-px bg-(--menu) text-(--menu-text)">
             <span className="px-1">Normal</span>
             <span className="px-1 text-(--gray-text)">Disabled</span>
             <span className="px-1 bg-(--menu-hilight) text-(--hilight-text)">Selected</span>
           </div>
 
-          {/* Content area */}
           <WindowContent className="p-0.5 bg-(--button-face)">
             <div className="flex h-20 shadow-(--shadow-border-field)">
               <div className="flex-1 p-1 bg-(--window) text-(--window-text)">
@@ -87,7 +82,6 @@ export function ThemePreview({ themeId, gradientTitlebar = true }: ThemePreviewP
         </WindowFrame>
       </Window>
 
-      {/* Message Box — overlaps Active Window content area */}
       <Window active positioning="absolute" maximizable={false}>
         <WindowFrame className="top-26 left-18 w-52 min-w-0! min-h-0!">
           <WindowTitleBar>

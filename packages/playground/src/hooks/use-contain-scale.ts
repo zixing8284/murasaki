@@ -1,41 +1,20 @@
-import type { RefObject } from 'react'
-import { useLayoutEffect, useState } from 'react'
+import { useState } from 'react'
 
 export interface ContainFit {
-  /** Uniform scale that fits the fixed content inside the container. */
   scale: number
-  /** Whole-pixel left offset that centres the scaled content in the container. */
   offsetX: number
-  /** Whole-pixel top offset that centres the scaled content in the container. */
   offsetY: number
 }
 
 const IDENTITY_FIT: ContainFit = { scale: 1, offsetX: 0, offsetY: 0 }
 
-/**
- * Largest uniform scale (plus centring offsets) that fits a fixed
- * `contentWidth × contentHeight` logical surface inside the observed container
- * (contain fit, like elternal.world's virtual OS canvas).
- *
- * The caller applies the result as `translate(offsetX, offsetY) scale(scale)`
- * with `transform-origin: 0 0`. Returning the offset alongside the scale is
- * deliberate — the two must update in the SAME commit. If the surface were
- * flex-centred instead (position reacts to the viewport synchronously) while
- * the scale arrived a frame later via this observer, the letterboxed desktop
- * would visibly lurch on every resize/browser-zoom step.
- *
- * The container element must have no padding/border of its own so its measured
- * box equals the available area.
- */
 export function useContainScale(
-  containerRef: RefObject<HTMLElement | null>,
   contentWidth: number,
   contentHeight: number,
-): ContainFit {
+): ContainFit & { containerRef: (element: HTMLElement | null) => (() => void) | undefined } {
   const [fit, setFit] = useState<ContainFit>(IDENTITY_FIT)
 
-  useLayoutEffect(() => {
-    const el = containerRef.current
+  const containerRef = (el: HTMLElement | null): (() => void) | undefined => {
     if (!el)
       return
 
@@ -61,16 +40,13 @@ export function useContainScale(
         apply(box.width, box.height)
     })
     observer.observe(el)
-
-    // `resize` fires before paint, shrinking the window→scale lag the
-    // ResizeObserver alone leaves (the observer can trail by a frame).
     window.addEventListener('resize', measure)
 
     return () => {
       observer.disconnect()
       window.removeEventListener('resize', measure)
     }
-  }, [containerRef, contentWidth, contentHeight])
+  }
 
-  return fit
+  return { ...fit, containerRef }
 }

@@ -20,7 +20,6 @@ interface DesignerPreviewProps {
 }
 
 export function DesignerPreview({ colors }: DesignerPreviewProps): React.ReactElement {
-  // Build inline CSS custom properties from color map
   const style: CSSProperties = (() => {
     const vars: Record<string, string> = {}
     for (const [key, value] of Object.entries(colors)) {
@@ -34,7 +33,6 @@ export function DesignerPreview({ colors }: DesignerPreviewProps): React.ReactEl
       className="relative h-full overflow-hidden border border-(--button-dk-shadow) bg-(--background)"
       style={style}
     >
-      {/* Desktop icon */}
       <div className="absolute top-2 left-2 flex flex-col items-center gap-0.5">
         <img
           src={assetPath(THEME_PREVIEW_RECYCLE_BIN)}
@@ -47,7 +45,6 @@ export function DesignerPreview({ colors }: DesignerPreviewProps): React.ReactEl
         </span>
       </div>
 
-      {/* Inactive Window */}
       <Window active={false} positioning="absolute" maximizable={false}>
         <WindowFrame className="top-3 left-13 w-84 min-w-0! min-h-0!">
           <WindowTitleBar>
@@ -66,7 +63,6 @@ export function DesignerPreview({ colors }: DesignerPreviewProps): React.ReactEl
         </WindowFrame>
       </Window>
 
-      {/* Active Window */}
       <Window active positioning="absolute" maximizable={false}>
         <WindowFrame className="top-9 left-14 w-92 min-w-0! min-h-0!">
           <WindowTitleBar>
@@ -78,14 +74,12 @@ export function DesignerPreview({ colors }: DesignerPreviewProps): React.ReactEl
             </WindowButtons>
           </WindowTitleBar>
 
-          {/* Menu bar */}
           <div className="h-4 flex items-center gap-0 px-px bg-(--menu) text-(--menu-text)">
             <span className="px-1">Normal</span>
             <span className="px-1 text-(--gray-text)">Disabled</span>
             <span className="px-1 bg-(--menu-hilight) text-(--hilight-text)">Selected</span>
           </div>
 
-          {/* Content area */}
           <WindowContent className="p-0.5 bg-(--button-face)">
             <div className="flex h-16 shadow-(--shadow-border-field)">
               <div className="flex-1 p-1 bg-(--window) text-(--window-text)">
@@ -96,7 +90,6 @@ export function DesignerPreview({ colors }: DesignerPreviewProps): React.ReactEl
         </WindowFrame>
       </Window>
 
-      {/* Message Box */}
       <Window active positioning="absolute" maximizable={false}>
         <WindowFrame className="top-24 left-18 w-64 min-w-0! min-h-0!">
           <WindowTitleBar>
@@ -113,7 +106,6 @@ export function DesignerPreview({ colors }: DesignerPreviewProps): React.ReactEl
         </WindowFrame>
       </Window>
 
-      {/* Tooltip */}
       <div
         className="absolute top-21 left-42 border bg-(--info-window) border-(--window-frame) px-1 py-0.5 text-(--info-text)"
       >

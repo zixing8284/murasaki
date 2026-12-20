@@ -1,11 +1,3 @@
-/**
- * IndexedDB storage for custom wallpaper images.
- *
- * Custom wallpapers are stored as Blobs in a dedicated object store so
- * they survive page refreshes.  The wallpaper settings in localStorage
- * reference them by a `custom:<uuid>` id.
- */
-
 import { PLAYGROUND_INDEXED_DB } from './persistence'
 import { openPlaygroundDatabase } from './persistence/database'
 

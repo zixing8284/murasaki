@@ -58,7 +58,7 @@ export default defineConfig({
     react({ include: /\.(jsx|js|tsx|ts)$/ }),
     babel({
       presets: [
-        reactCompilerPreset(),
+        reactCompilerPreset({ panicThreshold: 'all_errors' }),
       ],
     }),
     embeddedDocsRoutePlugin(),

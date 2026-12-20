@@ -1,5 +1,5 @@
-import { useCallback, useSyncExternalStore } from 'react'
-import { PLAYGROUND_STORAGE_KEYS, readJsonStorageItem, writeJsonStorageItem } from '../lib/persistence'
+import { createJsonStore, PLAYGROUND_STORAGE_KEYS } from '../lib/persistence'
+import { usePersistedStore } from '../lib/react/use-persisted-store'
 
 export interface ScreenSize {
   width: number
@@ -25,17 +25,6 @@ const DEFAULT_SIZE: ScreenSize = { width: 1024, height: 768 }
 const PRESET_KEYS = new Set(
   SCREEN_SIZE_PRESETS.map(p => `${p.width}x${p.height}`),
 )
-
-const listenersByKey = new Map<string, Set<() => void>>()
-
-function listenersFor(key: string): Set<() => void> {
-  let set = listenersByKey.get(key)
-  if (!set) {
-    set = new Set()
-    listenersByKey.set(key, set)
-  }
-  return set
-}
 
 function isValidPreset(size: ScreenSize): boolean {
   return PRESET_KEYS.has(`${size.width}x${size.height}`)
@@ -64,48 +53,23 @@ function parseStoredScreenSize(value: unknown): ScreenSize | null {
     : null
 }
 
-function readSettings(): ScreenSize {
-  return readJsonStorageItem(
-    'local',
-    PLAYGROUND_STORAGE_KEYS.screenSize,
-    parseStoredScreenSize,
-  ) ?? DEFAULT_SIZE
-}
-
-function emit(key: string): void {
-  for (const listener of listenersFor(key)) listener()
-}
+const screenSizeStore = createJsonStore(
+  PLAYGROUND_STORAGE_KEYS.screenSize,
+  DEFAULT_SIZE,
+  parseStoredScreenSize,
+  ({ width, height }) => ({ width, height }),
+)
 
 export function areScreenSizesEqual(a: ScreenSize, b: ScreenSize): boolean {
   return a.width === b.width && a.height === b.height
 }
 
 export function useScreenSize(): [ScreenSize, (next: ScreenSize) => void] {
-  const storageKey = PLAYGROUND_STORAGE_KEYS.screenSize
-
-  const subscribe = useCallback((callback: () => void) => {
-    const set = listenersFor(storageKey)
-    set.add(callback)
-    return () => {
-      set.delete(callback)
-    }
-  }, [storageKey])
-
-  const getSnapshot = useCallback((): string => {
-    return JSON.stringify(readSettings())
-  }, [])
-
-  const defaultSerialized = JSON.stringify(DEFAULT_SIZE)
-  const getServerSnapshot = useCallback((): string => defaultSerialized, [defaultSerialized])
-
-  const serialized = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
-  const size: ScreenSize = parseStoredScreenSize(JSON.parse(serialized) as unknown) ?? DEFAULT_SIZE
+  const [size] = usePersistedStore(screenSizeStore)
 
   const setSize = (next: ScreenSize): void => {
-    if (!isValidPreset(next))
-      return
-    writeJsonStorageItem('local', storageKey, { width: next.width, height: next.height })
-    emit(storageKey)
+    if (isValidPreset(next))
+      screenSizeStore.set(next)
   }
 
   return [size, setSize]

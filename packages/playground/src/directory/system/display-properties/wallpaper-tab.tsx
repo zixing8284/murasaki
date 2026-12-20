@@ -2,9 +2,10 @@ import type { WallpaperImageEntry } from '../../../lib/wallpaper-storage'
 import type { WallpaperMode, WallpaperSettings } from '../../../lib/wallpapers'
 import type { ColorPickerCustomColor } from './color-picker-dialog'
 import { Button, FieldPanel, GroupBox, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@murasaki-io/react98'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useCustomWallpaperUrl } from '../../../hooks/use-custom-wallpaper-url'
 import { assetPath } from '../../../lib/asset-path'
+import { useDebouncedCall } from '../../../lib/react/use-debounced-call'
 import {
   isCustomWallpaperId,
   isSupportedWallpaperImage,
@@ -20,6 +21,7 @@ import { ScrollableTabPanel } from './scrollable-tab-panel'
 import { WallpaperMonitor } from './wallpaper-monitor'
 
 const WALLPAPER_LIST_ICON = '/icons/paint-file-16.png'
+const INPUT_THROTTLE_MS = 100
 const DEFAULT_CUSTOM_COLORS: ColorPickerCustomColor[] = Array.from(
   { length: 16 },
   (_, index) => ({ id: `custom-${index}`, color: '#ffffff' }),
@@ -67,26 +69,16 @@ export function WallpaperTab({
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [customColors, setCustomColors] = useState<ColorPickerCustomColor[]>(DEFAULT_CUSTOM_COLORS)
 
-  // Throttle onInput to 100ms to avoid excessive updates while dragging the color picker.
-  const desktopBgTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const iconLabelBgTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const desktopBgInput = useDebouncedCall(INPUT_THROTTLE_MS)
+  const iconLabelBgInput = useDebouncedCall(INPUT_THROTTLE_MS)
 
-  const throttledDesktopBgInput = useCallback((value: string) => {
-    clearTimeout(desktopBgTimerRef.current)
-    desktopBgTimerRef.current = setTimeout(onDesktopBgColorInput, 100, value)
-  }, [onDesktopBgColorInput])
+  const throttledDesktopBgInput = (value: string): void => {
+    desktopBgInput.call(() => onDesktopBgColorInput(value))
+  }
 
-  const throttledIconLabelBgInput = useCallback((value: string) => {
-    clearTimeout(iconLabelBgTimerRef.current)
-    iconLabelBgTimerRef.current = setTimeout(onIconLabelBgColorInput, 100, value)
-  }, [onIconLabelBgColorInput])
-
-  useEffect(() => {
-    return () => {
-      clearTimeout(desktopBgTimerRef.current)
-      clearTimeout(iconLabelBgTimerRef.current)
-    }
-  }, [])
+  const throttledIconLabelBgInput = (value: string): void => {
+    iconLabelBgInput.call(() => onIconLabelBgColorInput(value))
+  }
 
   const selectedWallpaperEntry = getWallpaperEntry(selectedWallpaper.id)
   const customPreviewUrl = useCustomWallpaperUrl(selectedWallpaper.id)
@@ -101,28 +93,27 @@ export function WallpaperTab({
   }
 
   function handleDesktopBgColorCommit(value: string): void {
-    clearTimeout(desktopBgTimerRef.current)
+    desktopBgInput.cancel()
     onDesktopBgColorChange(value)
   }
 
   function handleDesktopBgColorCancel(value: string): void {
-    clearTimeout(desktopBgTimerRef.current)
+    desktopBgInput.cancel()
     onDesktopBgColorInput(value)
   }
 
   function handleIconLabelBgColorCommit(value: string): void {
-    clearTimeout(iconLabelBgTimerRef.current)
+    iconLabelBgInput.cancel()
     onIconLabelBgColorChange(value)
   }
 
   function handleIconLabelBgColorCancel(value: string): void {
-    clearTimeout(iconLabelBgTimerRef.current)
+    iconLabelBgInput.cancel()
     onIconLabelBgColorInput(value)
   }
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>): Promise<void> {
     const file = event.target.files?.[0]
-    // Reset the input so the same file can be re-selected.
     event.target.value = ''
     if (!file || !isSupportedWallpaperImage(file))
       return
@@ -134,7 +125,6 @@ export function WallpaperTab({
       onSelectedWallpaperChange(next)
     }
     catch {
-      // Silently ignore storage failures.
     }
   }
 

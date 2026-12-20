@@ -1,48 +1,41 @@
-/**
- * Webamp host bounds bridge.
- *
- * Webamp is a foreign window manager embedded into the playground
- * desktop. Its own resize effect derives browser bounds from the real
- * document viewport, but here the effective viewport is the desktop host
- * container (inside the border and above the taskbar). We keep two layers:
- *
- *   1. `useWebampViewportBounds` writes the host size into Webamp's
- *      internal `windows.browserWindowSize` reducer state. This is the
- *      primary live-drag boundary.
- *   2. `useWebampBounds` keeps the previous bbox convergence clamp as a
- *      safety net for resize races and third-party edge cases.
- */
-
 import type { RefObject } from 'react'
+import type { Cancel } from '../../../lib/timing'
 import type { WebampCI } from './functions'
-import { useEffect } from 'react'
+import { useSync } from '../../../lib/react/use-sync'
+import { scheduleFrame } from '../../../lib/timing'
 import {
   clampOpenWindowsToHost,
   dispatchWebampBrowserWindowSize,
 } from './functions'
 
+function clampQuietly(webamp: WebampCI, host: HTMLElement): void {
+  try {
+    clampOpenWindowsToHost(webamp, host)
+  }
+  catch {
+
+  }
+}
+
 export function useWebampViewportBounds(
   instance: WebampCI | null,
   containerRef: RefObject<HTMLDivElement | null>,
 ): void {
-  useEffect(() => {
-    if (!instance)
+  useSync(instance, (webamp) => {
+    if (!webamp)
       return undefined
 
-    let disposed = false
-    let rafId = 0
+    let cancelFrame: Cancel | undefined
 
     const syncNow = (): void => {
-      if (disposed)
-        return
       const host = containerRef.current
-      dispatchWebampBrowserWindowSize(instance, host)
-      clampOpenWindowsToHost(instance, host)
+      dispatchWebampBrowserWindowSize(webamp, host)
+      clampOpenWindowsToHost(webamp, host)
     }
 
     const scheduleSync = (): void => {
-      window.cancelAnimationFrame(rafId)
-      rafId = window.requestAnimationFrame(syncNow)
+      cancelFrame?.()
+      cancelFrame = scheduleFrame(syncNow)
     }
 
     syncNow()
@@ -57,28 +50,24 @@ export function useWebampViewportBounds(
 
     window.addEventListener('resize', scheduleSync)
     return () => {
-      disposed = true
-      window.cancelAnimationFrame(rafId)
+      cancelFrame?.()
       observer?.disconnect()
       window.removeEventListener('resize', scheduleSync)
     }
-  }, [instance, containerRef])
+  })
 }
 
 export function useWebampBounds(
   instance: WebampCI | null,
   containerRef: RefObject<HTMLDivElement | null>,
 ): void {
-  useEffect(() => {
-    if (!instance)
+  useSync(instance, (webamp) => {
+    if (!webamp)
       return undefined
 
     let reentrancyGuard = false
 
     const clamp = (): void => {
-      // The corrective dispatch below will re-fire this listener; bail
-      // out reentrant invocations to avoid a feedback loop. The early
-      // (delta === 0,0) return below also ensures convergence.
       if (reentrancyGuard)
         return
 
@@ -87,16 +76,10 @@ export function useWebampBounds(
         return
 
       reentrancyGuard = true
-      try {
-        clampOpenWindowsToHost(instance, host)
-      }
-      catch {
-        // clamp error is non-critical
-      }
+      clampQuietly(webamp, host)
       reentrancyGuard = false
     }
 
-    const unsubscribe = instance._actionEmitter.on('UPDATE_WINDOW_POSITIONS', clamp)
-    return unsubscribe
-  }, [instance, containerRef])
+    return webamp._actionEmitter.on('UPDATE_WINDOW_POSITIONS', clamp)
+  })
 }

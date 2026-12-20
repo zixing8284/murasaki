@@ -2,12 +2,14 @@ import type { ReactElement } from 'react'
 import type { ProcessComponentProps } from '../../../contexts/process/types'
 import type { Track } from './use-media-player'
 import { useWindowContext } from '@murasaki-io/react98'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useDesktopFiles } from '../../../contexts/desktop-files/hooks'
 import { getFile as getVfsFile } from '../../../contexts/file-system'
 import { useProcess, useProcessActions, useProcessLaunch } from '../../../contexts/process/hooks'
 import { useFullscreen } from '../../../hooks/use-fullscreen'
 import { useLatestFileRequest } from '../../../hooks/use-latest-file-request'
+import { useLatest } from '../../../lib/react/use-latest'
+import { useSync } from '../../../lib/react/use-sync'
 import { LocalMediaFileInput } from './components/local-media-file-input'
 import { MediaDisplay } from './components/media-display'
 import { MediaImportErrorDialog } from './components/media-import-error-dialog'
@@ -71,9 +73,9 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
           : 'Paused'}`
       : 'Media Player'
 
-  const focusWindowRoot = useCallback((): void => {
+  const focusWindowRoot = (): void => {
     windowRootRef.current?.focus({ preventScroll: true })
-  }, [])
+  }
 
   const seekBackward = (): void => {
     seek(Math.max(0, player.currentTime - SEEK_STEP_SECONDS))
@@ -99,8 +101,6 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
     player.setVolume(Math.max(0, Math.min(100, player.volume + delta)))
   }
 
-  // Resize the window so the video picture renders at videoWidth * scale,
-  // keeping all surrounding chrome (menu bar, controls, status bar) constant.
   const scaleToVideo = (scale: number): void => {
     const area = videoAreaRef.current
     const root = windowRootRef.current
@@ -115,7 +115,6 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
       windowCtx.actions.setMaximized(false)
       toggleMaximize(windowId)
     }
-    // The <video> carries p-1 padding, so the picture sits inside 8px of the area box.
     const PICTURE_PADDING = 8
     const desiredAreaWidth = Math.round(videoWidth * scale) + PICTURE_PADDING
     const desiredAreaHeight = Math.round(videoHeight * scale) + PICTURE_PADDING
@@ -134,26 +133,14 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
     frame.style.height = `${nextHeight}px`
   }
 
-  const loadLocalFileRef = useRef(player.loadLocalFile)
-  const cancelImportRef = useRef(player.cancelImport)
-  const reportImportErrorRef = useRef(player.reportImportError)
-  const clearLocalImportErrorRef = useRef(player.clearLocalImportError)
-  useEffect(() => {
-    loadLocalFileRef.current = player.loadLocalFile
-    cancelImportRef.current = player.cancelImport
-    reportImportErrorRef.current = player.reportImportError
-    clearLocalImportErrorRef.current = player.clearLocalImportError
-  })
+  const playerRef = useLatest(player)
 
-  useEffect(() => {
-    title(windowId, currentTitle)
-  }, [currentTitle, title, windowId])
+  useSync(currentTitle, windowTitle => title(windowId, windowTitle))
 
-  useEffect(() => {
-    if (isActiveWindow) {
+  useSync(isActiveWindow, (active) => {
+    if (active)
       focusWindowRoot()
-    }
-  }, [focusWindowRoot, isActiveWindow])
+  })
 
   useMediaPlayerKeyboardShortcuts({
     enabled: isActiveWindow && hasPlayableTrack,
@@ -185,106 +172,86 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
     seek: player.seek,
   })
 
-  useEffect(() => {
-    activeItemRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [currentTrackId])
+  useSync(currentTrackId, () => activeItemRef.current?.scrollIntoView({ block: 'nearest' }))
 
-  useEffect(() => {
-    if (!launchRequest)
+  useSync(launchRequest, (request) => {
+    if (!request)
       return
 
-    const request = beginFileRequest()
-    cancelImportRef.current()
-
-    const loadRequestedFile = async (): Promise<void> => {
-      setPendingMedia({
-        track: createPendingTrack(`pending-desktop-${request}`, 'Loading media'),
-        phase: 'reading',
-      })
-      clearLocalImportErrorRef.current()
-      try {
-        const file = await getFile(launchRequest.fileId)
-        if (!isCurrentFileRequest(request))
+    const requestId = beginFileRequest()
+    playerRef.current.cancelImport()
+    setPendingMedia({
+      track: createPendingTrack(`pending-desktop-${requestId}`, 'Loading media'),
+      phase: 'reading',
+    })
+    playerRef.current.clearLocalImportError()
+    void getFile(request.fileId)
+      .then((file) => {
+        if (!isCurrentFileRequest(requestId))
           return
         if (file) {
           setPendingMedia({
-            track: createPendingTrack(`pending-desktop-${request}`, file.name),
+            track: createPendingTrack(`pending-desktop-${requestId}`, file.name),
             phase: 'importing',
           })
-          loadLocalFileRef.current(file, { replacePlaylist: true })
+          playerRef.current.loadLocalFile(file, { replacePlaylist: true })
         }
         else {
           setPendingMedia(null)
-          reportImportErrorRef.current('', 'This media file could not be opened.')
+          playerRef.current.reportImportError('', 'This media file could not be opened.')
         }
-      }
-      catch (error) {
-        if (isCurrentFileRequest(request)) {
+      })
+      .catch((error: unknown) => {
+        if (isCurrentFileRequest(requestId)) {
           console.error('Could not open desktop media file:', error)
           setPendingMedia(null)
-          reportImportErrorRef.current('', 'This media file could not be opened.')
+          playerRef.current.reportImportError('', 'This media file could not be opened.')
         }
-      }
-      finally {
-        clearLaunchRequest(launchRequest)
-      }
-    }
+      })
+      .finally(() => clearLaunchRequest(request))
+  })
 
-    void loadRequestedFile()
-  }, [
-    clearLaunchRequest,
-    beginFileRequest,
-    isCurrentFileRequest,
-    getFile,
-    launchRequest,
-  ])
+  useSync(
+    processLaunch?.path
+      ? `${processLaunch.nonce}:${processLaunch.path}`
+      : null,
+    (launchKey) => {
+      const path = processLaunch?.path
+      if (launchKey === null || !path)
+        return
 
-  // Load a file opened from the Explorer (virtual file system) on each fresh
-  // launch of the singleton window.
-  useEffect(() => {
-    const path = processLaunch?.path
-    if (!path)
-      return
-
-    const request = beginFileRequest()
-    cancelImportRef.current()
-    const pendingTrackId = `pending-explorer-${processLaunch.nonce}`
-    void (async () => {
+      const requestId = beginFileRequest()
+      playerRef.current.cancelImport()
       setPendingMedia({
-        track: createPendingTrack(pendingTrackId, path),
+        track: createPendingTrack(`pending-explorer-${processLaunch.nonce}`, path),
         phase: 'reading',
       })
-      clearLocalImportErrorRef.current()
-      try {
-        const file = await getVfsFile(path)
-        if (!isCurrentFileRequest(request))
-          return
-        if (file) {
-          setPendingMedia({
-            track: createPendingTrack(pendingTrackId, file.name),
-            phase: 'importing',
-          })
-          loadLocalFileRef.current(file, { replacePlaylist: true })
-        }
-        else {
-          setPendingMedia(null)
-          reportImportErrorRef.current(path, 'This media file could not be opened.')
-        }
-      }
-      catch (error) {
-        if (isCurrentFileRequest(request)) {
-          console.error(`Could not open media file ${path}:`, error)
-          setPendingMedia(null)
-          reportImportErrorRef.current(path, 'This media file could not be opened.')
-        }
-      }
-    })()
-  }, [
-    beginFileRequest,
-    isCurrentFileRequest,
-    processLaunch?.nonce,
-    processLaunch?.path,
-  ])
+      playerRef.current.clearLocalImportError()
+      void getVfsFile(path)
+        .then((file) => {
+          if (!isCurrentFileRequest(requestId))
+            return
+          if (file) {
+            setPendingMedia({
+              track: createPendingTrack(`pending-explorer-${processLaunch.nonce}`, file.name),
+              phase: 'importing',
+            })
+            playerRef.current.loadLocalFile(file, { replacePlaylist: true })
+          }
+          else {
+            setPendingMedia(null)
+            playerRef.current.reportImportError(path, 'This media file could not be opened.')
+          }
+        })
+        .catch((error: unknown) => {
+          if (isCurrentFileRequest(requestId)) {
+            console.error(`Could not open media file ${path}:`, error)
+            setPendingMedia(null)
+            playerRef.current.reportImportError(path, 'This media file could not be opened.')
+          }
+        })
+    },
+  )
 
   return (
     <div
@@ -374,7 +341,7 @@ export function MediaPlayer({ windowId }: ProcessComponentProps): ReactElement |
           onRemove={(track) => {
             if (visiblePendingMedia?.track.id === track.id) {
               beginFileRequest()
-              cancelImportRef.current()
+              playerRef.current.cancelImport()
               setPendingMedia(null)
             }
             else {

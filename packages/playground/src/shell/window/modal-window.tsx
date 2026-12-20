@@ -9,7 +9,9 @@ import {
   WindowTitle,
   WindowTitleBar,
 } from '@murasaki-io/react98'
-import { useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { useId, useRef } from 'react'
+import { useLayoutMountEffect } from '../../lib/react/use-mount-effect'
+import { scheduleFrame } from '../../lib/timing'
 import { getScreenFromLocalMatrix, scaleMagnitude } from '../input/geometry'
 import { useShellWindowInteraction } from '../input/use-shell-window-interaction'
 import { useModalWindowHost } from './modal-window-host-context'
@@ -19,22 +21,12 @@ export interface ModalWindowProps {
   icon?: ReactNode
   width: number
   height: number
-  /** Where to open relative to the owner window's top-left; centered on the desktop when omitted. */
   offset?: { left: number, top: number }
   contentClassName?: string
   onClose: () => void
   children: ReactNode
 }
 
-/**
- * A draggable modal child window (the shell-level dialog primitive).
- *
- * It always stays inside the desktop work area: the initial position is clamped
- * in logical desktop pixels (scale-aware, see ADR 0013), the frame is capped to
- * the desktop, and dragging is bounded by the same container. It also blocks
- * its owner (`ModalWindowHost`) until closed. Use this instead of hand-rolling
- * positioning/portal/blocking per dialog.
- */
 export function ModalWindow({
   title,
   icon,
@@ -57,12 +49,11 @@ export function ModalWindow({
     onActivate: host?.onActivate,
   })
 
-  useLayoutEffect(() => block?.(), [block])
+  useLayoutMountEffect(() => block?.())
 
   const placedRef = useRef(false)
 
-  // Placement is decided once, when the modal opens.
-  useLayoutEffect(() => {
+  useLayoutMountEffect(() => {
     const frame = frameRef.current
     if (!frame || placedRef.current)
       return
@@ -85,29 +76,15 @@ export function ModalWindow({
     frame.style.left = `${Math.round(Math.min(maxLeft, Math.max(0, left)))}px`
     frame.style.top = `${Math.round(Math.min(maxTop, Math.max(0, top)))}px`
     frame.focus({ preventScroll: true })
-  }, [
-    container,
-    frameRef,
-    height,
-    host,
-    offset,
-    width,
-  ])
+  })
 
-  useEffect(() => {
-    const frame = frameRef.current
-    if (!frame)
-      return
-    // The owner is inert, so focus must live in the modal for Escape to reach it.
-    function handleFocusOut(): void {
-      requestAnimationFrame(() => {
-        if (frame && !frame.contains(document.activeElement))
-          frame.focus({ preventScroll: true })
-      })
-    }
-    frame.addEventListener('focusout', handleFocusOut)
-    return () => frame.removeEventListener('focusout', handleFocusOut)
-  }, [frameRef])
+  const restoreFocus = (event: React.FocusEvent<HTMLElement>): void => {
+    const frame = event.currentTarget
+    scheduleFrame(() => {
+      if (!frame.contains(document.activeElement))
+        frame.focus({ preventScroll: true })
+    })
+  }
 
   return (
     <Window
@@ -124,6 +101,7 @@ export function ModalWindow({
           role="dialog"
           style={{ width, height, zIndex: host?.zIndex }}
           tabIndex={-1}
+          onBlur={restoreFocus}
           onKeyDown={(event) => {
             if (event.key !== 'Escape')
               return

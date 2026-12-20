@@ -1,48 +1,30 @@
+import type { Cancel } from '../../../lib/timing'
 import { Button } from '@murasaki-io/react98'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useScreenBoundary } from '../../../contexts/screen-boundary'
+import { useEventListener } from '../../../lib/react/use-event-listener'
+import { scheduleFrame } from '../../../lib/timing'
 
 function handleRefresh(): void {
   window.location.reload()
 }
 
-/**
- * Win98-style balloon notification that appears above the notification area
- * when the Service Worker detects a cache update.
- *
- * Rendered via portal to document.body to avoid ancestor overflow clipping.
- * Anchors to a hidden marker element inside the notification area.
- *
- */
 export function SwUpdateBalloon(): React.ReactElement {
   const screenBoundary = useScreenBoundary()
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<{ bottom: number, right: number } | null>(null)
-  const anchorRef = useRef<HTMLSpanElement>(null)
 
-  useEffect(() => {
-    const handler = (): void => setOpen(true)
-    window.addEventListener('sw-update', handler)
-    return () => window.removeEventListener('sw-update', handler)
-  }, [])
+  useEventListener(window, 'sw-update', () => setOpen(true))
 
-  useLayoutEffect(() => {
-    if (!open)
+  const trackAnchor = (anchor: HTMLSpanElement | null): (() => void) | undefined => {
+    if (!open || !anchor)
       return
 
-    const anchor = anchorRef.current
-    if (!anchor)
-      return
-
-    let frameId: number | null = null
+    let cancelFrame: Cancel | null = null
 
     const compute = (): void => {
-      const nextAnchor = anchorRef.current
-      if (!nextAnchor)
-        return
-
-      const rect = nextAnchor.getBoundingClientRect()
+      const rect = anchor.getBoundingClientRect()
       setPosition((prev) => {
         const next = {
           bottom: window.innerHeight - rect.top + 8,
@@ -60,10 +42,10 @@ export function SwUpdateBalloon(): React.ReactElement {
     }
 
     const scheduleCompute = (): void => {
-      if (frameId !== null)
+      if (cancelFrame !== null)
         return
-      frameId = window.requestAnimationFrame(() => {
-        frameId = null
+      cancelFrame = scheduleFrame(() => {
+        cancelFrame = null
         compute()
       })
     }
@@ -80,17 +62,15 @@ export function SwUpdateBalloon(): React.ReactElement {
     window.addEventListener('resize', scheduleCompute)
     window.addEventListener('scroll', scheduleCompute, true)
 
-    // Initial position for the first render after opening.
     scheduleCompute()
 
     return () => {
-      if (frameId !== null)
-        window.cancelAnimationFrame(frameId)
+      cancelFrame?.()
       observer?.disconnect()
       window.removeEventListener('resize', scheduleCompute)
       window.removeEventListener('scroll', scheduleCompute, true)
     }
-  }, [open, screenBoundary])
+  }
 
   const handleDismiss = (): void => {
     setOpen(false)
@@ -99,17 +79,14 @@ export function SwUpdateBalloon(): React.ReactElement {
 
   return (
     <>
-      {/* Invisible anchor to measure position */}
-      <span ref={anchorRef} className="absolute right-0 top-0 size-0 pointer-events-none" />
+      <span ref={trackAnchor} className="absolute right-0 top-0 size-0 pointer-events-none" />
 
       {open && position && createPortal(
         <div
           className="fixed w-65 z-9999"
           style={{ bottom: position.bottom, right: position.right }}
         >
-          {/* Balloon body */}
           <div className="bg-(--info-window) border border-(--window-frame) shadow-[2px_2px_0_var(--button-dk-shadow)] p-2">
-            {/* Title row */}
             <div className="flex items-start justify-between mb-1.5">
               <span className="font-bold text-(--info-text) leading-tight">
                 Software Update
@@ -131,12 +108,10 @@ export function SwUpdateBalloon(): React.ReactElement {
               </button>
             </div>
 
-            {/* Message */}
             <p className="text-(--info-text) leading-snug mb-2">
               Programs have been updated. Please refresh to apply changes.
             </p>
 
-            {/* Action button */}
             <div className="flex justify-end">
               <Button onClick={handleRefresh} className="min-w-18.75">
                 Refresh

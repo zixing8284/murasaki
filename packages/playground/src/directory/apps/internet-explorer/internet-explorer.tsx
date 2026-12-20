@@ -14,13 +14,8 @@ export function InternetExplorer({ windowId }: ProcessComponentProps): ReactElem
       windowId={windowId}
       src={HOME_URL}
       onFavoritesClick={() => setShowFavorites(prev => !prev)}
-      renderSidebar={showFavorites
-        ? navigate => (
-          <IeFavoritesSidebar
-            onNavigate={navigate}
-            onClose={() => setShowFavorites(false)}
-          />
-        )
+      sidebar={showFavorites
+        ? <IeFavoritesSidebar onClose={() => setShowFavorites(false)} />
         : undefined}
     />
   )

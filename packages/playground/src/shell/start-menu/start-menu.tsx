@@ -1,4 +1,5 @@
 import type { RefObject } from 'react'
+import type { AppId } from '../../contexts/process/directory'
 import type { IconAsset } from '../../lib/icons'
 import {
   Menu,
@@ -8,31 +9,23 @@ import {
   MenuSubContent,
   MenuSubTrigger,
 } from '@murasaki-io/react98'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useState } from 'react'
 import { getStartMenuApps, preloadApp } from '../../contexts/process/directory'
 import { useProcessActions } from '../../contexts/process/hooks'
 import { useTaskbarSettings } from '../../contexts/taskbar-settings'
 import { assetPath } from '../../lib/asset-path'
 import { ICON as ICONS } from '../../lib/icons'
+import { useEventListener } from '../../lib/react/use-event-listener'
 
 interface StartMenuProps {
   onClose: () => void
-  /**
-   * Start button used to anchor the menu vertically. The menu's max-height
-   * is derived from the gap between the screen top and this anchor so the
-   * menu never extends past the screen edge — instead engaging the
-   * `<Menu maxHeight>` scroll-arrow steppers when too tall.
-   */
   anchorRef: RefObject<HTMLElement | null>
-  /** Shell screen area containing both desktop and taskbar, excluding the browser viewport frame. */
   screenRef: RefObject<HTMLElement | null>
   isMobile?: boolean
 }
 
 interface StartIconProps {
-  /** Icon asset carrying both the 16px and 32px art. */
   src: IconAsset
-  /** Render at the large (32px) top-level size. Submenu rows stay 16px. */
   large?: boolean
 }
 
@@ -47,11 +40,6 @@ function StartIcon({ src, large = false }: StartIconProps): React.ReactElement {
   )
 }
 
-/**
- * Icons for the Start menu's decorative "not installed" rows (stock Windows 98
- * entries kept for flavor). Real, launchable rows draw their icon straight from
- * the app registry via `getStartMenuApps`, so they never appear here.
- */
 const ICON = {
   windowsUpdate: ICONS.windowsUpdate,
   programs: ICONS.programGroup,
@@ -72,8 +60,6 @@ const ICON = {
   findWeb: ICONS.searchWeb,
 } as const
 
-// Real, launchable rows are derived from the app registry — installing an app
-// (declaring a `startMenu` placement) makes it appear here automatically.
 const PROGRAMS = getStartMenuApps('programs')
 const ACCESSORIES = getStartMenuApps('accessories')
 const DOCUMENTS = getStartMenuApps('documents')
@@ -85,66 +71,48 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
   const bigTop = !smallStartIcons
   const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined)
 
-  // Measure usable height between the viewport top and the Start button's
-  // top edge so a tall start menu engages `<Menu maxHeight>` scroll-arrows
-  // instead of being silently clipped by the desktop edge.
-  useLayoutEffect(() => {
-    const measure = (): void => {
-      const anchor = anchorRef.current
-      const screen = screenRef.current
-      if (!anchor || !screen)
-        return
-      const rect = anchor.getBoundingClientRect()
-      const screenRect = screen.getBoundingClientRect()
-      // 4px padding mirrors `useLayer`'s default collisionPadding.
-      const next = Math.max(0, rect.top - screenRect.top - 4)
-      setMaxHeight(prev => (prev === next
-        ? prev
-        : next))
-    }
-    // Defer the initial measure off the effect's synchronous body so the
-    // setState lands in a separate frame from mount.
-    const rafId = window.requestAnimationFrame(measure)
-    window.addEventListener('resize', measure)
-    window.addEventListener('scroll', measure, true)
-    return () => {
-      window.cancelAnimationFrame(rafId)
-      window.removeEventListener('resize', measure)
-      window.removeEventListener('scroll', measure, true)
-    }
-  }, [anchorRef, screenRef])
+  const measure = (): void => {
+    const anchor = anchorRef.current
+    const screen = screenRef.current
+    if (!anchor || !screen)
+      return
+    const rect = anchor.getBoundingClientRect()
+    const screenRect = screen.getBoundingClientRect()
+    const next = Math.max(0, rect.top - screenRect.top - 4)
+    setMaxHeight(prev => (prev === next
+      ? prev
+      : next))
+  }
 
-  // Portalled submenus carry the same marker as the root menu.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape')
-        onClose()
-    }
-    const onPointerDown = (event: PointerEvent): void => {
-      if (isMobile || !(event.target instanceof Node))
-        return
-      if (anchorRef.current?.contains(event.target))
-        return
-      if (event.target instanceof Element && event.target.closest('[data-start-menu]'))
-        return
+  const measureOnAttach = (panel: HTMLDivElement | null): void => {
+    if (panel)
+      measure()
+  }
+
+  useEventListener(window, 'resize', measure)
+  useEventListener(window, 'scroll', measure, { capture: true })
+
+  useEventListener(window, 'keydown', (event) => {
+    if (event.key === 'Escape')
       onClose()
-    }
-    const onBlur = (): void => {
-      if (!isMobile)
-        onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    window.addEventListener('pointerdown', onPointerDown, true)
-    window.addEventListener('blur', onBlur)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('pointerdown', onPointerDown, true)
-      window.removeEventListener('blur', onBlur)
-    }
-  }, [anchorRef, isMobile, onClose])
+  })
+  useEventListener(window, 'pointerdown', (event) => {
+    if (isMobile || !(event.target instanceof Node))
+      return
+    if (anchorRef.current?.contains(event.target))
+      return
+    if (event.target instanceof Element && event.target.closest('[data-start-menu]'))
+      return
+    onClose()
+  }, { capture: true })
+  useEventListener(window, 'blur', () => {
+    if (!isMobile)
+      onClose()
+  })
 
-  const launch = (appId: string): void => {
-    open(appId as Parameters<typeof open>[0])
+  const launch = (appId: AppId): void => {
+    preloadApp(appId)
+    open(appId)
     onClose()
   }
 
@@ -180,6 +148,7 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
                   className="flex items-center gap-2 border border-(--button-shadow) bg-(--button-face) px-2 py-2 text-left shadow-(--shadow-raised) active:shadow-(--shadow-sunken)"
                   onClick={() => launch(app.appId)}
                   onPointerEnter={() => preloadApp(app.appId)}
+                  onFocus={() => preloadApp(app.appId)}
                 >
                   <StartIcon src={app.icon} />
                   <span className="truncate text-[11px]">{app.label}</span>
@@ -194,17 +163,14 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
 
   return (
     <>
-      {/* Menu panel */}
-      <div data-start-menu="" className="absolute bottom-7.5 left-0 z-247">
+      <div ref={measureOnAttach} data-start-menu="" className="absolute bottom-7.5 left-0 z-247">
         <div className="min-h-25 w-50 flex flex-row items-stretch">
-          {/* Stripe */}
           <div className="bg-linear-to-b from-(--active-title) to-(--gradient-active-title) w-5.25 min-h-fit flex flex-col justify-end pb-4 shadow-(--shadow-raised)">
             <span className="text-(--title-text) -rotate-90 origin-center whitespace-nowrap text-xs">
               @murasaki-io/react98
             </span>
           </div>
 
-          {/* Menu Items */}
           <Menu className="flex-1" maxHeight={maxHeight}>
             <MenuItem>
               <StartIcon src={ICON.windowsUpdate} large={bigTop} />
@@ -224,7 +190,7 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
                   </MenuSubTrigger>
                   <MenuSubContent data-start-menu="" boundaryRef={screenRef}>
                     {ACCESSORIES.map(app => (
-                      <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)}>
+                      <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)} onFocus={() => preloadApp(app.appId)}>
                         <StartIcon src={app.icon} />
                         {app.label}
                       </MenuItem>
@@ -246,7 +212,7 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
                 </MenuSub>
                 <MenuSeparator />
                 {PROGRAMS.map(app => (
-                  <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)}>
+                  <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)} onFocus={() => preloadApp(app.appId)}>
                     <StartIcon src={app.icon} />
                     {app.label}
                   </MenuItem>
@@ -260,7 +226,7 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
               </MenuSubTrigger>
               <MenuSubContent data-start-menu="" boundaryRef={screenRef}>
                 {DOCUMENTS.map(app => (
-                  <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)}>
+                  <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)} onFocus={() => preloadApp(app.appId)}>
                     <StartIcon src={app.icon} />
                     {app.label}
                   </MenuItem>
@@ -274,7 +240,7 @@ export function StartMenu({ onClose, anchorRef, screenRef, isMobile = false }: S
               </MenuSubTrigger>
               <MenuSubContent data-start-menu="" boundaryRef={screenRef}>
                 {SETTINGS.map(app => (
-                  <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)}>
+                  <MenuItem key={app.appId} onClick={() => launch(app.appId)} onPointerEnter={() => preloadApp(app.appId)} onFocus={() => preloadApp(app.appId)}>
                     <StartIcon src={app.icon} />
                     {app.label}
                   </MenuItem>

@@ -1,4 +1,5 @@
-import { createContext, use, useEffect } from 'react'
+import { createContext, use } from 'react'
+import { useSync } from '../../lib/react/use-sync'
 
 export type ShellInputSource = 'mouse' | 'touch'
 
@@ -49,9 +50,7 @@ export function isRawPointOnInteractive(point: ShellInputPoint): boolean {
 export function useShellInputSurface(surface: ShellInputSurface | null): void {
   const context = use(ShellInputContext)
 
-  useEffect(() => {
-    if (!surface || !context)
-      return
-    return context.registerSurface(surface)
-  }, [context, surface])
+  useSync(surface, current => current && context
+    ? context.registerSurface(current)
+    : undefined)
 }

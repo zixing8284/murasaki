@@ -17,14 +17,6 @@ export interface DialogWindowProps {
   children: ReactNode
 }
 
-/**
- * A modal dialog window rendered on top of its parent window.
- * Use this as a shell for any in-window dialog (About, Settings, Confirm, etc.)
- * and provide the dialog-specific content as children.
- *
- * Inherits the parent window's active state so the dialog deactivates
- * together with its parent when focus moves to another window.
- */
 export function DialogWindow({
   title,
   onClose,

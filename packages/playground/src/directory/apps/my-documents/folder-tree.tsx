@@ -11,7 +11,6 @@ function TreeIcon({ src }: { src: string }): ReactElement {
   return <img src={assetPath(src)} alt="" className="size-4 pixelated shrink-0" draggable={false} />
 }
 
-// Strict ancestors of a path, root-first (excludes the path itself).
 function ancestorPaths(path: string): string[] {
   const segments = toSegments(path)
   const out: string[] = []
@@ -28,7 +27,6 @@ interface FolderTreeNodeProps {
   expandedPaths: Set<string>
   onToggle: (path: string, expanded: boolean) => void
   onNavigate: (path: string) => void
-  /** Render as a toggle-less namespace root (Desktop): children always shown. */
   root?: boolean
 }
 
@@ -37,9 +35,6 @@ function FolderTreeNode({ node, childrenByParent, currentPath, binHasItems, expa
   const selected = node.path === currentPath
   const expanded = expandedPaths.has(node.path)
 
-  // The Recycle Bin swaps between full/empty art by its contents; other generic
-  // folders flip to an open-folder icon while expanded or selected (the current
-  // folder reads as "open" even when its subtree is collapsed).
   const iconSrc = node.path === RECYCLE_BIN_PATH
     ? (binHasItems ? ICON.recycleBinFull.sm : ICON.recycleBin.sm)
     : node.icon === FS_ICONS.folder && (root || expanded || selected)
@@ -93,10 +88,6 @@ interface FolderTreeProps {
 }
 
 export function FolderTree({ nodes, currentPath, onNavigate }: FolderTreeProps): ReactElement | null {
-  // Persistent expansion set. The +/- box and double-click add/remove entries;
-  // navigating only *reveals* the current folder by adding its ancestors — it
-  // never collapses branches. This matches Explorer, where a branch stays
-  // expanded regardless of which folder is later selected.
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set(ancestorPaths(currentPath)))
   const [revealedFor, setRevealedFor] = useState(currentPath)
   if (revealedFor !== currentPath) {

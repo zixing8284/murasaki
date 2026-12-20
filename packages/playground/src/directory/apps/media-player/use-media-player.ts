@@ -1,12 +1,15 @@
 import type { RefObject } from 'react'
+import type { LocalImportError } from './media-import'
 import type { MediaState, Track } from './media-manager'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+import { useLatest } from '../../../lib/react/use-latest'
+import { useMountEffect } from '../../../lib/react/use-mount-effect'
 import { formatTime } from './format-time'
+import { describeImportScan, nextLocalTrackId, readAudioMetadata, scanLocalFiles } from './media-import'
 import { MediaManager } from './media-manager'
 
 export type { Track } from './media-manager'
 
-// Singleton pattern from murasaki-old
 let singletonManager: MediaManager | null = null
 let singletonRefCount = 0
 
@@ -28,23 +31,7 @@ function releaseManager(): void {
   }
 }
 
-const VIDEO_EXTENSIONS = /\.(?:mp4|webm|ogv|mov|avi|mkv)$/i
 const ACCEPTED_MEDIA_TYPES = 'audio/*,video/*'
-
-function detectTrackType(file?: File): 'audio' | 'video' {
-  if (file) {
-    if (file.type.startsWith('video/'))
-      return 'video'
-    if (file.type.startsWith('audio/'))
-      return 'audio'
-    return VIDEO_EXTENSIONS.test(file.name)
-      ? 'video'
-      : 'audio'
-  }
-  return 'audio'
-}
-
-let nextLocalId = 1
 
 interface PlayerState {
   playlist: Track[]
@@ -52,11 +39,6 @@ interface PlayerState {
   shuffle: boolean
   repeat: 'off' | 'one' | 'all'
   playOrderIndices: number[]
-}
-
-interface LocalImportError {
-  fileName: string
-  message: string
 }
 
 export interface UseMediaPlayerResult {
@@ -108,80 +90,6 @@ export interface UseMediaPlayerResult {
   acceptedMediaTypes: string
 }
 
-const LOCAL_MEDIA_PROBE_TIMEOUT_MS = 4000
-
-function canPlayMime(type: string, trackType: 'audio' | 'video'): boolean {
-  const mime = type.trim()
-  if (!mime)
-    return true
-  const mediaEl = document.createElement(trackType)
-  return mediaEl.canPlayType(mime) !== ''
-}
-
-async function probeLocalMediaFile(file: File, trackType: 'audio' | 'video'): Promise<string | null> {
-  if (!canPlayMime(file.type, trackType)) {
-    return `This browser does not report support for ${file.type}.`
-  }
-
-  return await new Promise<string | null>((resolve) => {
-    const probeUrl = URL.createObjectURL(file)
-    const mediaEl = document.createElement(trackType)
-    let settled = false
-    let timeoutId: number | undefined
-
-    function cleanup(): void {
-      mediaEl.removeEventListener('loadedmetadata', onLoadedMetadata)
-      mediaEl.removeEventListener('error', onError)
-      mediaEl.removeEventListener('stalled', onStalled)
-      mediaEl.removeEventListener('abort', onAbort)
-      if (timeoutId != null)
-        window.clearTimeout(timeoutId)
-      mediaEl.pause()
-      mediaEl.removeAttribute('src')
-      mediaEl.load()
-      URL.revokeObjectURL(probeUrl)
-    }
-
-    function finish(error: string | null): void {
-      if (settled)
-        return
-      settled = true
-      cleanup()
-      resolve(error)
-    }
-
-    function onLoadedMetadata(): void {
-      finish(null)
-    }
-
-    function onError(): void {
-      finish(trackType === 'video'
-        ? 'This video could not be decoded in this browser. The MP4 codec may be unsupported in Firefox.'
-        : 'This audio file could not be decoded in this browser.')
-    }
-
-    function onStalled(): void {
-      finish('The browser could not read metadata for this media file.')
-    }
-
-    function onAbort(): void {
-      finish('Media loading was interrupted before playback started.')
-    }
-
-    timeoutId = window.setTimeout(() => {
-      finish('Timed out while checking media compatibility. The file may be encoded with an unsupported codec.')
-    }, LOCAL_MEDIA_PROBE_TIMEOUT_MS)
-
-    mediaEl.preload = 'metadata'
-    mediaEl.addEventListener('loadedmetadata', onLoadedMetadata)
-    mediaEl.addEventListener('error', onError)
-    mediaEl.addEventListener('stalled', onStalled)
-    mediaEl.addEventListener('abort', onAbort)
-    mediaEl.src = probeUrl
-    mediaEl.load()
-  })
-}
-
 export function useMediaPlayer(): UseMediaPlayerResult {
   const [mediaState, setMediaState] = useState<MediaState | null>(null)
   const [localImportError, setLocalImportError] = useState<LocalImportError | null>(null)
@@ -198,18 +106,13 @@ export function useMediaPlayer(): UseMediaPlayerResult {
   const objectUrlsRef = useRef<Set<string>>(new Set())
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const localImportSeqRef = useRef(0)
-  const modelRef = useRef(model)
+  const modelRef = useLatest(model)
 
-  useLayoutEffect(() => {
-    modelRef.current = model
-  }, [model])
-
-  useEffect(() => {
+  useMountEffect(() => {
     const manager = acquireManager()
     const objectUrls = objectUrlsRef.current
     const importSequence = localImportSeqRef
     managerRef.current = manager
-    // Attach element if already mounted (ref callback fires before this effect)
     if (mediaRef.current) {
       manager.attachElement(mediaRef.current)
     }
@@ -233,16 +136,14 @@ export function useMediaPlayer(): UseMediaPlayerResult {
       unsubscribe()
       managerRef.current = null
       releaseManager()
-      // Revoke all object URLs on unmount
       for (const url of objectUrls) {
         URL.revokeObjectURL(url)
       }
       objectUrls.clear()
     }
-  }, [])
+  })
 
-  // Attach/detach the video element to the manager
-  const mediaRefCallback = useCallback((el: HTMLVideoElement | null) => {
+  const mediaRefCallback = (el: HTMLVideoElement | null): void => {
     mediaRef.current = el
     const manager = managerRef.current
     if (!manager)
@@ -253,11 +154,9 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     else {
       manager.detachElement()
     }
-  }, [])
+  }
 
   const playOrder = model.playOrderIndices.map(idx => model.playlist[idx])
-
-  const getAdjacentTrackRef = useRef<(offset: number, ignoreRepeat: boolean) => Track | null>(null)
 
   const getAdjacentTrack = (offset: number, ignoreRepeat: boolean = false): Track | null => {
     if (playOrder.length === 0)
@@ -287,11 +186,34 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     return playOrder[newPosition] ?? null
   }
 
-  useLayoutEffect(() => {
-    getAdjacentTrackRef.current = getAdjacentTrack
+  const handleTrackEnded = (): void => {
+    const manager = managerRef.current
+    if (!manager)
+      return
+    if (model.repeat === 'one') {
+      manager.seek(0)
+      manager.play()
+      return
+    }
+    const nextTrack = getAdjacentTrack(1, false)
+    if (!nextTrack)
+      return
+    setModel((prev) => {
+      const index = prev.playlist.findIndex(t => t.id === nextTrack.id)
+      return index !== -1
+        ? { ...prev, currentIndex: index }
+        : prev
+    })
+    manager.loadAndPlay(nextTrack)
+  }
+  const trackEndedRef = useLatest(handleTrackEnded)
+
+  useMountEffect(() => {
+    const manager = managerRef.current
+    if (manager)
+      manager.onTrackEnded = () => trackEndedRef.current()
   })
 
-  /** Play a track (from playlist double-click). Updates model index and starts playback. */
   const playTrack = (track: Track): void => {
     const manager = managerRef.current
     if (!manager)
@@ -303,7 +225,6 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     manager.loadAndPlay(track)
   }
 
-  /** Switch to an adjacent track (next/previous). Loads or plays depending on current state. */
   const switchTrack = (track: Track): void => {
     const index = model.playlist.findIndex(t => t.id === track.id)
     if (index === -1)
@@ -321,33 +242,6 @@ export function useMediaPlayer(): UseMediaPlayerResult {
       manager.loadTrack(track)
     }
   }
-
-  // Handle track ended
-  useEffect(() => {
-    const manager = managerRef.current
-    if (!manager)
-      return
-
-    manager.onTrackEnded = () => {
-      if (model.repeat === 'one') {
-        manager.seek(0)
-        manager.play()
-      }
-      else {
-        const nextTrack = getAdjacentTrackRef.current?.(1, false)
-        if (nextTrack) {
-          // Update model index before loading
-          setModel((prev) => {
-            const index = prev.playlist.findIndex(t => t.id === nextTrack.id)
-            return index !== -1
-              ? { ...prev, currentIndex: index }
-              : prev
-          })
-          manager.loadAndPlay(nextTrack)
-        }
-      }
-    }
-  }, [model.repeat])
 
   const togglePlay = (): void => {
     const manager = managerRef.current
@@ -405,59 +299,19 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     setLocalImportError(null)
     setImporting(true)
 
-    void (async () => {
-      const existingKeys = new Set(options?.replacePlaylist
-        ? []
-        : modelRef.current.playlist.map(track => track.fileKey))
-      const accepted: Array<{ file: File, type: 'audio' | 'video', fileKey: string }> = []
-      let firstError: LocalImportError | null = null
-      let failed = 0
-      let duplicates = 0
+    const existingKeys = new Set<string>(options?.replacePlaylist
+      ? []
+      : modelRef.current.playlist.flatMap(track => track.fileKey ?? []))
 
-      for (const file of files) {
-        const fileKey = JSON.stringify([file.name, file.size, file.lastModified])
-        if (existingKeys.has(fileKey)) {
-          duplicates++
-          continue
-        }
-        existingKeys.add(fileKey)
-        const type = detectTrackType(file)
-        let error: string | null
-        try {
-          error = await probeLocalMediaFile(file, type)
-        }
-        catch (cause) {
-          console.warn(`Could not check media file ${file.name}:`, cause)
-          error = 'The browser could not check this media file.'
-        }
-        if (requestId !== localImportSeqRef.current)
-          return
-        if (error) {
-          failed++
-          firstError ??= { fileName: file.name, message: error }
-          continue
-        }
-        accepted.push({ file, type, fileKey })
-      }
+    void scanLocalFiles(files, existingKeys, () => requestId !== localImportSeqRef.current).then((scan) => {
+      if (!scan)
+        return
 
-      if (firstError) {
-        const summary = [
-          failed > 1
-            ? `${failed} files could not be opened.`
-            : '',
-          duplicates
-            ? `${duplicates} duplicate file(s) were skipped.`
-            : '',
-        ].filter(Boolean).join(' ')
-        setLocalImportError({
-          ...firstError,
-          message: [firstError.message, summary].filter(Boolean).join(' '),
-        })
-      }
-      else if (duplicates) {
-        setLocalImportError({ fileName: '', message: `${duplicates} file(s) already in the playlist were skipped.` })
-      }
+      const importError = describeImportScan(scan)
+      if (importError)
+        setLocalImportError(importError)
       setImporting(false)
+      const { accepted } = scan
       if (!accepted.length)
         return
 
@@ -472,7 +326,7 @@ export function useMediaPlayer(): UseMediaPlayerResult {
         const url = URL.createObjectURL(file)
         objectUrlsRef.current.add(url)
         return {
-          id: `local-${nextLocalId++}`,
+          id: nextLocalTrackId(),
           title: file.name.replace(/\.[^.]+$/, ''),
           url,
           type,
@@ -511,41 +365,32 @@ export function useMediaPlayer(): UseMediaPlayerResult {
         for (const [index, item] of accepted.entries()) {
           if (item.type !== 'audio')
             continue
-          try {
-            const { parseBlob } = await import('music-metadata')
-            const metadata = await parseBlob(item.file, { duration: false })
-            const track = tracks[index]
-            if (!objectUrlsRef.current.has(track.url))
-              continue
-            const picture = metadata.common.picture?.[0]
-            const artwork = picture
-              ? URL.createObjectURL(new Blob([
-                  new Uint8Array(picture.data),
-                ], { type: picture.format }))
-              : undefined
-            if (artwork)
-              objectUrlsRef.current.add(artwork)
-            setModel((prev) => {
-              const trackIndex = prev.playlist.findIndex(entry => entry.id === track.id)
-              if (trackIndex < 0)
-                return prev
-              const playlist = [...prev.playlist]
-              playlist[trackIndex] = {
-                ...playlist[trackIndex],
-                title: metadata.common.title || track.title,
-                artist: metadata.common.artist,
-                album: metadata.common.album,
-                artwork,
-              }
-              return { ...prev, playlist }
-            })
-          }
-          catch (error) {
-            console.warn(`Could not read metadata for ${item.file.name}:`, error)
-          }
+          const metadata = await readAudioMetadata(item.file)
+          const track = tracks[index]
+          if (!metadata || !objectUrlsRef.current.has(track.url))
+            continue
+          const artwork = metadata.artwork
+            ? URL.createObjectURL(metadata.artwork)
+            : undefined
+          if (artwork)
+            objectUrlsRef.current.add(artwork)
+          setModel((prev) => {
+            const trackIndex = prev.playlist.findIndex(entry => entry.id === track.id)
+            if (trackIndex < 0)
+              return prev
+            const playlist = [...prev.playlist]
+            playlist[trackIndex] = {
+              ...playlist[trackIndex],
+              title: metadata.title || track.title,
+              artist: metadata.artist,
+              album: metadata.album,
+              artwork,
+            }
+            return { ...prev, playlist }
+          })
         }
       })()
-    })()
+    })
   }
 
   const loadLocalFile = (file: File, options?: { replacePlaylist?: boolean }): void => {
@@ -623,7 +468,6 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     setLocalImportError(null)
   }
 
-  /** Open file picker to load local media */
   const openFilePicker = (): void => {
     fileInputRef.current?.click()
   }
@@ -690,7 +534,6 @@ export function useMediaPlayer(): UseMediaPlayerResult {
   const hasVideo = mediaState?.hasVideo ?? false
 
   return {
-    // Media state
     isPlaying: mediaState?.isPlaying ?? false,
     loading: (mediaState?.loading ?? false) || importing,
     importing,
@@ -709,17 +552,14 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     volume: mediaState?.volume ?? 100,
     muted: mediaState?.muted ?? false,
 
-    // Model state
     playlist: model.playlist,
     currentIndex: model.currentIndex,
     shuffle: model.shuffle,
     repeat: model.repeat,
 
-    // Refs
     mediaRefCallback,
     fileInputRef,
 
-    // Actions
     playTrack,
     togglePlay,
     stop,
@@ -742,10 +582,8 @@ export function useMediaPlayer(): UseMediaPlayerResult {
     clearLocalImportError,
     openFilePicker,
 
-    // Media element access (for audio visualizer)
     getMediaElement: (): HTMLMediaElement | null => managerRef.current?.getMediaElement() ?? null,
 
-    // Constants
     acceptedMediaTypes: ACCEPTED_MEDIA_TYPES,
   }
 }

@@ -1,5 +1,5 @@
 import type { ModalWindowHostValue } from './modal-window-host-context'
-import { useCallback, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useProcess, useProcessActions, useProcesses } from '../../contexts/process/hooks'
 import { ModalWindowHostContext } from './modal-window-host-context'
 
@@ -8,11 +8,6 @@ interface ModalWindowHostProps {
   children: React.ReactNode
 }
 
-/**
- * Wrap the content of a process window that can open modal child windows.
- * While any `ModalWindow` is open, everything inside the host is inert, so the
- * owner can't be used until the modal is closed (the Windows 98 dialog rule).
- */
 export function ModalWindowHost({ windowId, children }: ModalWindowHostProps): React.ReactElement {
   const win = useProcess(windowId)
   const { processes, container } = useProcesses()
@@ -20,10 +15,10 @@ export function ModalWindowHost({ windowId, children }: ModalWindowHostProps): R
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [blockCount, setBlockCount] = useState(0)
 
-  const block = useCallback(() => {
+  const block = () => {
     setBlockCount(count => count + 1)
     return () => setBlockCount(count => count - 1)
-  }, [])
+  }
 
   const value: ModalWindowHostValue = {
     container: processes[windowId]?.componentWindow ?? container,

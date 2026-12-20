@@ -2,10 +2,6 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { ProcessContextActions, Processes } from './types'
 import directory from './directory'
 
-// ---------------------------------------------------------------------------
-// Consolidated state — avoids separate refs / cross-atom reads
-// ---------------------------------------------------------------------------
-
 export interface ProcessState {
   processes: Processes
   foregroundId: string | null
@@ -32,10 +28,6 @@ function nextLaunchNonce(): number {
   return ++launchCounter
 }
 
-/**
- * Pick the top-most non-minimized PID from the stack.
- * Returns null if none qualifies.
- */
 function pickNextForeground(
   stack: string[],
   processes: Processes,
@@ -51,16 +43,7 @@ function pickNextForeground(
   return null
 }
 
-/**
- * Factory that creates all process lifecycle actions.
- *
- * Inspired by daedalOS `contexts/process/functions.ts`.
- * Uses a single consolidated setState dispatcher so every action can
- * atomically read + write the full state (no refs needed).
- */
 export function createProcessActions(setState: SetState): ProcessContextActions {
-  // -- actions (alphabetical, with forward-referenced helpers) ---------------
-
   const activate: ProcessContextActions['activate'] = (id) => {
     setState((prev) => {
       if (!prev.processes[id])
@@ -81,7 +64,6 @@ export function createProcessActions(setState: SetState): ProcessContextActions 
   }
 
   const close: ProcessContextActions['close'] = (id) => {
-    // remove current process from processes and stackOrder, and pick new foreground if needed
     setState((prev) => {
       if (!prev.processes[id])
         return prev
@@ -124,7 +106,6 @@ export function createProcessActions(setState: SetState): ProcessContextActions 
         return prev
 
       if (proc.minimized) {
-        // restore
         return {
           ...prev,
           processes: {
@@ -139,7 +120,6 @@ export function createProcessActions(setState: SetState): ProcessContextActions 
         }
       }
       else if (prev.foregroundId === id) {
-        // minimize
         const updated = {
           ...prev.processes,
           [id]: { ...prev.processes[id], minimized: true },
@@ -151,7 +131,6 @@ export function createProcessActions(setState: SetState): ProcessContextActions 
         }
       }
       else {
-        // activate
         return {
           ...prev,
           processes: {
@@ -207,7 +186,6 @@ export function createProcessActions(setState: SetState): ProcessContextActions 
     if (!entry)
       return
 
-    // Singleton: PID = appId; Non-singleton: generate unique PID
     const pid = entry.singleton !== false
       ? appId
       : generatePid(appId)
@@ -219,8 +197,6 @@ export function createProcessActions(setState: SetState): ProcessContextActions 
       : undefined
 
     setState((prev) => {
-      // If singleton and already running, activate it (and reload the file when
-      // a new launch was requested).
       if (entry.singleton !== false && prev.processes[pid]) {
         const running = prev.processes[pid]
         return {
@@ -326,8 +302,6 @@ export function createProcessActions(setState: SetState): ProcessContextActions 
     })
   }
 
-  // Dynamic escape hatch — caller provides Component + options at call site.
-  // Use for runtime-determined windows (e.g. plugin system, user-generated dialogs).
   const openEphemeral: ProcessContextActions['openEphemeral'] = (Component, options) => {
     const { id: baseId, title: ephTitle, icon, singleton: isSingleton = true } = options
     const pid = isSingleton
@@ -335,7 +309,6 @@ export function createProcessActions(setState: SetState): ProcessContextActions 
       : generatePid(baseId)
 
     setState((prev) => {
-      // If singleton and already running, activate it
       if (isSingleton && prev.processes[pid]) {
         return {
           ...prev,

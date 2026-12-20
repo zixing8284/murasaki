@@ -1,16 +1,8 @@
 interface AppLaunchSplashProps {
-  /** App display name shown under the icon. */
   name: string
-  /** Resolved large-icon asset path. */
   iconSrc?: string
 }
 
-/**
- * Honest "app is starting" splash for windows whose content is still loading —
- * external iframe apps and cold-opened system chunks. Uses an indeterminate
- * marquee rather than a fabricated percentage, because iframe / remote loads
- * expose no real progress signal.
- */
 export function AppLaunchSplash({ name, iconSrc }: AppLaunchSplashProps): React.ReactElement {
   return (
     <div className="flex size-full min-h-40 flex-col items-center justify-center gap-3 bg-(--button-face) p-4 text-(--window-text)">

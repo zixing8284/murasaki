@@ -21,7 +21,6 @@ export function FileControls({ state }: FileControlsProps): React.ReactElement {
       return
     const content = await readFileAsText(file)
     state.loadFromThemeFile(content)
-    // Reset file input so the same file can be loaded again
     if (fileInputRef.current)
       fileInputRef.current.value = ''
   }

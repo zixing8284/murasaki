@@ -7,7 +7,7 @@ import {
   WindowStatusBar,
   WindowStatusBarField,
 } from '@murasaki-io/react98'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   associate,
   getFile,
@@ -17,9 +17,10 @@ import {
 } from '../../../contexts/file-system'
 import { useProcessActions, useProcessLaunch } from '../../../contexts/process/hooks'
 import { useLatestFileRequest } from '../../../hooks/use-latest-file-request'
+import { useKeyedLoad } from '../../../lib/react/use-keyed-load'
+import { useSync } from '../../../lib/react/use-sync'
 import { InactiveClickGuard } from '../../../shell/window/inactive-click-guard'
 
-// Discrete zoom stops (percent) stepped through by the +/- buttons.
 const ZOOM_STOPS = [
   10,
   25,
@@ -33,7 +34,6 @@ const ZOOM_STOPS = [
 ] as const
 const DEFAULT_ZOOM = 100
 
-/** Transparent-background checkerboard so PNG/SVG/WebP alpha reads clearly. */
 const CHECKER_STYLE = {
   backgroundImage:
     'linear-gradient(45deg, #808080 25%, transparent 25%), linear-gradient(-45deg, #808080 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #808080 75%), linear-gradient(-45deg, transparent 75%, #808080 75%)',
@@ -73,7 +73,6 @@ export function ImageViewer({ windowId }: ProcessComponentProps): ReactElement {
     ? naturalSizeForPath.size
     : null
 
-  // Follow the launched file (and any later re-launch onto the same window).
   const [lastNonce, setLastNonce] = useState(launch?.nonce)
   if (lastNonce !== launch?.nonce && launch?.path) {
     setLastNonce(launch.nonce)
@@ -84,66 +83,54 @@ export function ImageViewer({ windowId }: ProcessComponentProps): ReactElement {
     ? getName(currentPath)
     : 'Image Viewer'
 
-  useEffect(() => {
-    title(windowId, currentPath
+  useSync(
+    currentPath
       ? `${name} - Image Viewer`
-      : 'Image Viewer')
-  }, [currentPath, name, title, windowId])
+      : 'Image Viewer',
+    windowTitle => title(windowId, windowTitle),
+  )
 
-  // Load sibling image files (for Previous / Next) from the same folder.
-  useEffect(() => {
-    if (!currentPath)
-      return
-    let active = true
-    listChildren(getParentPath(currentPath))
-      .then((children) => {
-        if (active)
-          setSiblings(children.filter(child => child.type === 'file' && associate(child.name).category === 'image'))
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [currentPath])
+  useKeyedLoad(
+    currentPath,
+    () => listChildren(getParentPath(currentPath!)),
+    {
+      onLoad: children => setSiblings(children.filter(child => child.type === 'file' && associate(child.name).category === 'image')),
+    },
+  )
 
-  // Resolve the current node to an object URL, revoked on change/unmount.
-  useEffect(() => {
-    if (!currentPath)
-      return
-    let active = true
-    const request = beginFileRequest()
-    let objectUrl: string | null = null
-    getFile(currentPath)
-      .then((file) => {
-        if (!active || !isCurrentFileRequest(request) || !file)
+  useKeyedLoad(
+    currentPath
+      ? `${launch?.nonce}:${currentPath}`
+      : null,
+    async () => {
+      const request = beginFileRequest()
+      const file = await getFile(currentPath!)
+      return {
+        request,
+        url: file
+          ? URL.createObjectURL(file)
+          : null,
+      }
+    },
+    {
+      onLoad({ request, url }) {
+        if (!isCurrentFileRequest(request) || !url)
           return
-        objectUrl = URL.createObjectURL(file)
-        setSrcForPath({ path: currentPath, url: objectUrl })
+        setSrcForPath({ path: currentPath, url })
         setZoom(DEFAULT_ZOOM)
         setFit(true)
-      })
-      .catch((error) => {
-        if (active && isCurrentFileRequest(request))
-          console.error(`Could not open image ${currentPath}:`, error)
-      })
-    return () => {
-      active = false
-      if (objectUrl)
-        URL.revokeObjectURL(objectUrl)
-    }
-  }, [
-    currentPath,
-    beginFileRequest,
-    isCurrentFileRequest,
-    launch?.nonce,
-  ])
-
-  const index = useMemo(
-    () => (currentPath
-      ? siblings.findIndex(node => node.path === currentPath)
-      : -1),
-    [siblings, currentPath],
+      },
+      onError: error => console.error(`Could not open image ${currentPath}:`, error),
+      dispose({ url }) {
+        if (url)
+          URL.revokeObjectURL(url)
+      },
+    },
   )
+
+  const index = currentPath
+    ? siblings.findIndex(node => node.path === currentPath)
+    : -1
   const canPrev = index > 0
   const canNext = index >= 0 && index < siblings.length - 1
 

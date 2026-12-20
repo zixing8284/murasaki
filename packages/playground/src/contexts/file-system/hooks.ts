@@ -1,7 +1,8 @@
 import type { FileSystemContextValue } from './context'
 import type { VfsNode } from './types'
-import { use, useEffect, useState } from 'react'
+import { use, useState } from 'react'
 import { assetPath } from '../../lib/asset-path'
+import { useKeyedLoad } from '../../lib/react/use-keyed-load'
 import { FileSystemContext } from './context'
 import { getAllNodes, getNode, listChildren, readBlob } from './db'
 
@@ -19,33 +20,24 @@ export function useFileSystem(): FileSystemContextValue {
   return context
 }
 
-/** Immediate children of a folder, re-fetched whenever the store mutates. */
 export function useFolderChildren(parentPath: string | null): { children: VfsNode[], loading: boolean } {
   const { revision } = useFileSystem()
   const [result, setResult] = useState<{ path: string, revision: number, children: VfsNode[] } | null>(null)
 
-  useEffect(() => {
-    if (parentPath == null)
-      return
-    let active = true
-    listChildren(parentPath)
-      .then((children) => {
-        if (active) {
-          setResult({
-            path: parentPath,
-            revision,
-            children: children.filter(isRenderableNode),
-          })
-        }
-      })
-      .catch(() => {
-        if (active)
-          setResult({ path: parentPath, revision, children: [] })
-      })
-    return () => {
-      active = false
-    }
-  }, [parentPath, revision])
+  useKeyedLoad(
+    parentPath == null
+      ? null
+      : `${parentPath}@${revision}`,
+    () => listChildren(parentPath!),
+    {
+      onLoad: children => setResult({
+        path: parentPath!,
+        revision,
+        children: children.filter(isRenderableNode),
+      }),
+      onError: () => setResult({ path: parentPath!, revision, children: [] }),
+    },
+  )
 
   if (parentPath == null)
     return { children: [], loading: false }
@@ -53,57 +45,34 @@ export function useFolderChildren(parentPath: string | null): { children: VfsNod
   return { children: result?.children ?? [], loading: !upToDate }
 }
 
-/** Every node in the store (for the folder tree), re-fetched on mutation. */
 export function useAllNodes(): VfsNode[] {
   const { revision } = useFileSystem()
   const [nodes, setNodes] = useState<VfsNode[]>([])
 
-  useEffect(() => {
-    let active = true
-    getAllNodes()
-      .then((next) => {
-        if (active)
-          setNodes(next)
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [revision])
+  useKeyedLoad(String(revision), () => getAllNodes(), { onLoad: setNodes })
 
   return nodes
 }
 
-/** A single node by path, re-fetched on mutation. */
 export function useVfsNode(path: string | null): VfsNode | null {
   const { revision } = useFileSystem()
   const [node, setNode] = useState<VfsNode | null>(null)
 
-  useEffect(() => {
-    if (path == null)
-      return
-    let active = true
-    getNode(path)
-      .then((next) => {
-        if (active)
-          setNode(next ?? null)
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-    }
-  }, [path, revision])
+  useKeyedLoad(
+    path == null
+      ? null
+      : `${path}@${revision}`,
+    () => getNode(path!),
+    {
+      onLoad: next => setNode(next ?? null),
+    },
+  )
 
   return path == null
     ? null
     : node
 }
 
-/**
- * A displayable image `src` for a file node: a bundled asset URL directly, or
- * an object URL read from the stored blob (revoked on cleanup). Non-image or
- * placeholder nodes resolve to `null`.
- */
 export function useVfsImageSrc(node: Pick<VfsNode, 'path' | 'type' | 'assetUrl' | 'hasBlob'> | null): string | null {
   const path = node?.path ?? null
   const assetUrl = node?.assetUrl ?? null
@@ -111,25 +80,27 @@ export function useVfsImageSrc(node: Pick<VfsNode, 'path' | 'type' | 'assetUrl' 
   const isFile = node?.type === 'file'
   const [blobResult, setBlobResult] = useState<{ path: string, src: string } | null>(null)
 
-  useEffect(() => {
-    if (!isFile || path == null || assetUrl || !hasBlob)
-      return
-    let active = true
-    let objectUrl: string | null = null
-    readBlob(path)
-      .then((blob) => {
-        if (!active || !blob)
-          return
-        objectUrl = URL.createObjectURL(blob)
-        setBlobResult({ path, src: objectUrl })
-      })
-      .catch(() => {})
-    return () => {
-      active = false
-      if (objectUrl)
-        URL.revokeObjectURL(objectUrl)
-    }
-  }, [path, assetUrl, hasBlob, isFile])
+  useKeyedLoad(
+    isFile && path != null && !assetUrl && hasBlob
+      ? path
+      : null,
+    async () => {
+      const blob = await readBlob(path!)
+      return blob
+        ? URL.createObjectURL(blob)
+        : null
+    },
+    {
+      onLoad(url) {
+        if (url)
+          setBlobResult({ path: path!, src: url })
+      },
+      dispose(url) {
+        if (url)
+          URL.revokeObjectURL(url)
+      },
+    },
+  )
 
   if (!isFile || path == null)
     return null

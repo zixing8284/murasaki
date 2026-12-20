@@ -90,8 +90,6 @@ export function DesktopIcon({
           onFocus={onPreload}
           onContextMenu={(event) => {
             event.currentTarget.focus()
-            // Right-clicking an unselected icon selects it (Windows behavior),
-            // so the context menu acts on a visibly-active target.
             if (!selected)
               onSelect(id, false, false)
           }}

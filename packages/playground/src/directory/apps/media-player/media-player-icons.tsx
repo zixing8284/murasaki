@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react'
 
-/** Win98-style hollow seek thumb with four bevel layers. */
 export function SeekThumbIcon(): ReactElement {
   return (
     <svg aria-hidden="true" width={15} height={21} viewBox="0 0 15 21" fill="none" shapeRendering="crispEdges">
@@ -16,7 +15,6 @@ export function SeekThumbIcon(): ReactElement {
   )
 }
 
-// Each path follows a 14×14 pixel grid instead of relying on antialiased curves.
 function PixelIcon({ path }: { path: string }): ReactElement {
   return (
     <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="var(--button-text)" shapeRendering="crispEdges">

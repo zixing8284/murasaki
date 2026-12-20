@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
+import { useFrameLoop } from '../../../../lib/react/use-frame-loop'
+import { useSync } from '../../../../lib/react/use-sync'
 import { useAudioVisualizer } from '../hooks/use-audio-visualizer'
 
 const VIRTUAL_W = 100
@@ -64,53 +66,32 @@ interface AudioVisualizerProps {
 
 export function AudioVisualizer({ getMediaElement, isPlaying, isAudio }: AudioVisualizerProps): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const rafRef = useRef<number>(0)
   const lastFrameTimeRef = useRef<number>(0)
+  const active = isAudio && isPlaying
 
   const { analyserRef, dataRef } = useAudioVisualizer({ getMediaElement, isPlaying, isAudio })
 
-  useEffect(() => {
-    if (!isAudio || !isPlaying)
+  useFrameLoop((now) => {
+    if (now - lastFrameTimeRef.current < FRAME_INTERVAL)
+      return
+    lastFrameTimeRef.current = now
+
+    const canvas = canvasRef.current
+    const analyser = analyserRef.current
+    const data = dataRef.current
+    if (!canvas || !analyser || !data)
       return
 
-    function render(now: number): void {
-      rafRef.current = requestAnimationFrame(render)
+    const ctx = canvas.getContext('2d')
+    if (!ctx)
+      return
 
-      if (now - lastFrameTimeRef.current < FRAME_INTERVAL)
-        return
-      lastFrameTimeRef.current = now
+    analyser.getByteTimeDomainData(data.timeDomain)
+    drawWaveform(ctx, data.timeDomain, getColors(canvas))
+  }, active)
 
-      const canvas = canvasRef.current
-      const analyser = analyserRef.current
-      const data = dataRef.current
-      if (!canvas || !analyser || !data)
-        return
-
-      const ctx = canvas.getContext('2d')
-      if (!ctx)
-        return
-
-      analyser.getByteTimeDomainData(data.timeDomain)
-      drawWaveform(ctx, data.timeDomain, getColors(canvas))
-    }
-
-    rafRef.current = requestAnimationFrame(render)
-
-    return () => {
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current)
-        rafRef.current = 0
-      }
-    }
-  }, [
-    isAudio,
-    isPlaying,
-    analyserRef,
-    dataRef,
-  ])
-
-  useEffect(() => {
-    if (isAudio && isPlaying)
+  useSync(active, (isActive) => {
+    if (isActive)
       return
     const canvas = canvasRef.current
     if (!canvas)
@@ -119,7 +100,7 @@ export function AudioVisualizer({ getMediaElement, isPlaying, isAudio }: AudioVi
     if (!ctx)
       return
     drawEmpty(ctx, getColors(canvas))
-  }, [isAudio, isPlaying])
+  })
 
   return (
     <canvas

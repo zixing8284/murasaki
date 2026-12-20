@@ -64,7 +64,6 @@ interface MediaPlayerControlsProps {
   onToggleFullscreen: () => void
 }
 
-// Thin wrapper over the compound Tooltip for the many identical transport hints.
 function ControlTooltip({ label, children }: { label: string, children: ReactNode }): ReactElement {
   return (
     <Tooltip>

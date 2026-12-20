@@ -1,16 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useEventListener } from '../lib/react/use-event-listener'
 
 type FullscreenTarget = React.RefObject<Element | null>
 
-/**
- * Imperative Fullscreen API wrapper.
- *
- * Returns `isFullscreen` (kept in sync with `fullscreenchange`) and
- * `enter` / `exit` / `toggle` commands that operate on the provided ref.
- *
- * Must be invoked from a user gesture; errors from the Fullscreen API
- * are logged to the console.
- */
 export function useFullscreen(ref: FullscreenTarget): {
   isFullscreen: boolean
   enter: () => Promise<void>
@@ -19,17 +11,9 @@ export function useFullscreen(ref: FullscreenTarget): {
 } {
   const [isFullscreen, setIsFullscreen] = useState(false)
 
-  useEffect(() => {
-    const handleFullscreenChange = (): void => {
-      setIsFullscreen(document.fullscreenElement === ref.current)
-    }
-
-    document.addEventListener('fullscreenchange', handleFullscreenChange)
-
-    return () => {
-      document.removeEventListener('fullscreenchange', handleFullscreenChange)
-    }
-  }, [ref])
+  useEventListener(document, 'fullscreenchange', () => {
+    setIsFullscreen(document.fullscreenElement === ref.current)
+  })
 
   const enter = async (): Promise<void> => {
     const el = ref.current

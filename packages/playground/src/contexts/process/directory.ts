@@ -5,12 +5,6 @@ import { ICON } from '../../lib/icons'
 
 export const DEFAULT_ICON: AppIcon = ICON.programGroup
 
-/**
- * Declare a lazily-loaded system app. Returns the `lazy` component used to
- * render the window plus the raw `preload` loader the shell warms in the
- * background after boot, so the window opens instantly instead of showing an
- * in-window loading state. External apps (iframes, remote bundles) omit this.
- */
 type AppModuleLoader = () => Promise<{ default: ComponentType<ProcessComponentProps> }>
 function lazyApp(load: AppModuleLoader): { Component: ComponentType<ProcessComponentProps>, preload: AppModuleLoader } {
   return {
@@ -19,20 +13,6 @@ function lazyApp(load: AppModuleLoader): { Component: ComponentType<ProcessCompo
   }
 }
 
-/**
- * Unified app directory — the "installer manifest" for every launchable window.
- *
- * Each entry declares what an app *is* (component, title, icon) and where it is
- * "installed": `showOnDesktop` drops a desktop icon, `startMenu` files a
- * Start-menu shortcut, and `quickLaunch` pins a taskbar button. The desktop,
- * Start menu, and taskbar all *derive* their contents from this one registry
- * (see the selectors below), so adding an app here makes it appear everywhere
- * automatically — no per-surface wiring.
- *
- * Running state is tracked separately in the ProcessProvider. Entries with
- * `ephemeral: true` participate in z-index / focus but are hidden from the
- * taskbar's running-tasks list (e.g. system dialogs).
- */
 const directory = {
   welcome: {
     name: 'Welcome!',
@@ -260,7 +240,7 @@ const directory = {
   },
   webamp: {
     name: 'Webamp',
-    Component: lazy(() =>
+    ...lazyApp(() =>
       import('../../directory/apps/webamp/webamp').then(m => ({ default: m.WebampApp })),
     ),
     defaultTitle: 'Webamp',
@@ -346,15 +326,6 @@ const directory = {
 
 export type AppId = keyof typeof directory
 
-/**
- * Type-safe constants for app IDs — use these instead of string literals.
- *
- * @example
- * ```ts
- * open(APP_ID.NOTEPAD)
- * open(APP_ID.DISPLAY_PROPERTIES)
- * ```
- */
 export const APP_ID = {
   WELCOME: 'welcome',
   DOCS: 'docs',
@@ -386,17 +357,8 @@ export function getStartupAppIds(): AppId[] {
     .map(([appId]) => appId as AppId)
 }
 
-// ---------------------------------------------------------------------------
-// Derived shell surfaces — the desktop, Start menu, and taskbar read these
-// selectors instead of maintaining their own hand-written app lists.
-// ---------------------------------------------------------------------------
-
 const entries = Object.entries(directory) as [AppId, ProcessDirectoryEntry][]
 
-/**
- * Loaders for every system app's lazy chunk. The shell warms these in the
- * background once the desktop is up so system windows open instantly.
- */
 export function getSystemAppChunkLoaders(): Array<() => Promise<unknown>> {
   return entries
     .filter(([, entry]) => entry.preload != null)
@@ -405,16 +367,13 @@ export function getSystemAppChunkLoaders(): Array<() => Promise<unknown>> {
 
 const warmedAppChunks = new Set<string>()
 
-/**
- * Warm a single app's lazy chunk on user intent (hovering / focusing a
- * launcher), so the window opens instantly if the user then clicks. Deduped so
- * repeated hovers don't refetch; a failure clears the flag so a later hover can
- * retry. Apps without a `preload` loader (iframes, remote bundles) are no-ops.
- */
-export function preloadApp(appId: AppId | (string & {})): void {
+export function preloadApp(appId: AppId): void {
   if (warmedAppChunks.has(appId))
     return
-  const load = (directory as Record<AppId, ProcessDirectoryEntry>)[appId as AppId]?.preload
+  const entry = directory[appId]
+  if (!('preload' in entry))
+    return
+  const load = entry.preload
   if (!load)
     return
   warmedAppChunks.add(appId)
@@ -429,7 +388,6 @@ export interface DesktopAppItem {
   icon: AppIcon
 }
 
-/** Apps that place an icon on the desktop, in registry order. */
 export function getDesktopApps(): DesktopAppItem[] {
   return entries
     .filter(([, entry]) => entry.showOnDesktop)
@@ -442,7 +400,6 @@ export interface StartMenuAppItem {
   icon: AppIcon
 }
 
-/** Apps whose Start-menu shortcut is installed into `folder`, sorted by order. */
 export function getStartMenuApps(folder: StartMenuFolder): StartMenuAppItem[] {
   return entries
     .filter(([, entry]) => entry.startMenu?.folder === folder)
@@ -457,7 +414,6 @@ export interface QuickLaunchAppItem {
   icon: AppIcon
 }
 
-/** Apps pinned to the Quick Launch strip, sorted by order. */
 export function getQuickLaunchApps(): QuickLaunchAppItem[] {
   return entries
     .filter(([, entry]) => entry.quickLaunch != null)

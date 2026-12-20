@@ -1,19 +1,3 @@
-/**
- * Global audio volume / mute controller.
- *
- * Drives the Web Audio API masterGain node from global-audio-context so
- * that system volume multiplies on top of each app's own el.volume:
- *
- *   final output = el.volume  ×  masterGain.gain.value
- *
- * A MutationObserver ensures every <audio>/<video> element that appears
- * in the DOM is automatically routed through the master gain node via
- * connectMediaElement(), including elements added by Webamp or other apps.
- *
- * Module-level singleton: safe to call getGlobalAudio() from multiple
- * components — they all share the same observer and state.
- */
-
 import { connectMediaElement, getGlobalAudioCtx } from '../../../lib/global-audio-context'
 
 type Listener = (state: { volume: number, muted: boolean }) => void
@@ -24,12 +8,10 @@ class GlobalAudio {
   private listeners: Set<Listener> = new Set()
   private observer: MutationObserver | null = null
 
-  /** Starts the DOM observer. Call once when the app mounts. */
   init(): void {
     if (this.observer)
       return
 
-    // Connect any media elements already in the DOM
     Array.from(document.querySelectorAll('audio, video')).forEach((el) => {
       if (el instanceof HTMLMediaElement)
         connectMediaElement(el)
@@ -54,7 +36,6 @@ class GlobalAudio {
 
     this.observer.observe(document.body, { childList: true, subtree: true })
 
-    // Apply initial gain
     this.applyGain()
   }
 

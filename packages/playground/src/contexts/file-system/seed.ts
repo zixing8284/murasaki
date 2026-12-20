@@ -3,19 +3,10 @@ import { ICON } from '../../lib/icons'
 import { associate } from './associations'
 import { joinPath, ROOT_PATH } from './vfs-path'
 
-/**
- * Starter tree seeded into IndexedDB on first run — a fixed snapshot of a
- * Windows 98 C: drive. Demo files carry real content so viewers work out of the
- * box: images point at bundled wallpapers/icons (`assetUrl`), text files inline
- * their body (`textContent`), and the sample PDF references a public asset.
- * Everything is user-editable afterwards; `system` folders are protected.
- */
-
 interface SeedFile {
   type: 'file'
   name: string
   size: number
-  /** Overrides for the association-derived kind/icon/openApp. */
   mimeType?: string
   assetUrl?: string
   textContent?: string
@@ -272,15 +263,12 @@ function flatten(node: SeedNode, parentPath: string, out: VfsNode[]): void {
   })
 }
 
-/** Build the flat list of nodes seeded on first run. */
 export function buildSeedNodes(): VfsNode[] {
   const nodes: VfsNode[] = []
   flatten(tree, '', nodes)
   return nodes
 }
 
-/** Default folder the Explorer opens to. */
 export const DEFAULT_PATH = 'Desktop/My Computer/(C:)/My Documents'
 
-/** The Recycle Bin folder deleted items are moved into. */
 export const RECYCLE_BIN_PATH = 'Desktop/Recycle Bin'

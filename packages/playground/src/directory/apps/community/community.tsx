@@ -1,23 +1,14 @@
 import type { FormEvent, ReactElement } from 'react'
+import type { ChatTurn, GuestbookPage } from './community-api'
 import { Button, ScrollArea, Tab, TabList, TabPanel, Tabs, TextBox, useTabsContext } from '@murasaki-io/react98'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { assetPath } from '../../../lib/asset-path'
 import { ICON } from '../../../lib/icons'
-
-const API_ORIGIN = import.meta.env.VITE_COMMUNITY_API_ORIGIN?.replace(/\/+$/, '') ?? ''
-const API = `${API_ORIGIN}/api/community`
-
-interface Entry {
-  id: number
-  name: string | null
-  comment: string
-  create_at: string
-}
-
-interface GuestbookPage {
-  entries: Entry[]
-  totalPages: number
-}
+import { useKeyedLoad } from '../../../lib/react/use-keyed-load'
+import { useMountEffect } from '../../../lib/react/use-mount-effect'
+import { useSync } from '../../../lib/react/use-sync'
+import { scheduleFrame } from '../../../lib/timing'
+import { fetchGuestbook, postGuestbook, streamChat } from './community-api'
 
 function paginationPages(page: number, totalPages: number): (number | 'ellipsis-start' | 'ellipsis-end')[] {
   if (totalPages <= 7)
@@ -53,13 +44,6 @@ function paginationPages(page: number, totalPages: number): (number | 'ellipsis-
   ]
 }
 
-async function readJson<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    throw new Error(`Request failed (${response.status})`)
-  }
-  return response.json() as Promise<T>
-}
-
 function Guestbook(): ReactElement {
   const [page, setPage] = useState(1)
   const [data, setData] = useState<(GuestbookPage & { page: number }) | null>(null)
@@ -71,27 +55,19 @@ function Guestbook(): ReactElement {
   const [version, setVersion] = useState(0)
   const scrollEndRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    const controller = new AbortController()
-    async function load(): Promise<void> {
-      try {
-        const guestbook = await fetch(`${API}/guestbook?page=${page}`, { signal: controller.signal }).then(readJson<GuestbookPage>)
-        if (!controller.signal.aborted) {
-          setData({ ...guestbook, page })
-          setError('')
-        }
-      }
-      catch (err) {
-        if (!controller.signal.aborted) {
-          setError(err instanceof Error
-            ? err.message
-            : 'Unable to load guestbook')
-        }
-      }
-    }
-    void load()
-    return () => controller.abort()
-  }, [page, version])
+  useKeyedLoad(
+    `${page}:${version}`,
+    signal => fetchGuestbook(page, signal),
+    {
+      onLoad(guestbook) {
+        setData({ ...guestbook, page })
+        setError('')
+      },
+      onError: err => setError(err instanceof Error
+        ? err.message
+        : 'Unable to load guestbook'),
+    },
+  )
 
   const currentData = data?.page === page
     ? data
@@ -103,35 +79,29 @@ function Guestbook(): ReactElement {
     setPage(nextPage)
   }
 
-  useEffect(() => {
-    if (currentData?.entries.length)
+  useSync(currentData, (current) => {
+    if (current?.entries.length)
       scrollEndRef.current?.scrollIntoView({ block: 'end' })
-  }, [currentData])
+  })
 
-  async function submit(event: FormEvent): Promise<void> {
+  function submit(event: FormEvent): Promise<void> | undefined {
     event.preventDefault()
     if (pending || !name.trim() || !email.trim() || comment.trim().length < 2)
       return
     setPending(true)
     setError('')
-    try {
-      await readJson(await fetch(`${API}/guestbook`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, comment }),
-      }))
-      setComment('')
-      setPage(1)
-      setVersion(value => value + 1)
-    }
-    catch (err) {
-      setError(err instanceof Error
-        ? err.message
-        : 'Unable to send message')
-    }
-    finally {
-      setPending(false)
-    }
+    return postGuestbook({ name, email, comment })
+      .then(() => {
+        setComment('')
+        setPage(1)
+        setVersion(value => value + 1)
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error
+          ? err.message
+          : 'Unable to send message')
+      })
+      .finally(() => setPending(false))
   }
 
   function format(event: React.MouseEvent<HTMLButtonElement>, tag: 'B' | 'I' | 'U'): void {
@@ -147,7 +117,7 @@ function Guestbook(): ReactElement {
     }
     setComment(updated)
     setError('')
-    requestAnimationFrame(() => {
+    scheduleFrame(() => {
       textarea.focus()
       textarea.setSelectionRange(start + open.length, end + open.length)
     })
@@ -313,10 +283,8 @@ function FormattedMessage({ text, depth = 0 }: { text: string, depth?: number })
   return <>{nodes}</>
 }
 
-interface ChatMessage {
+interface ChatMessage extends ChatTurn {
   id: string
-  role: 'user' | 'assistant'
-  content: string
 }
 
 function Chatbot(): ReactElement {
@@ -330,18 +298,17 @@ function Chatbot(): ReactElement {
   const requestRef = useRef<AbortController | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    if (selectedValue === 'chatbot')
+  useSync(selectedValue, (value) => {
+    if (value === 'chatbot')
       inputRef.current?.focus({ preventScroll: true })
-  }, [selectedValue])
+  })
 
-  useEffect(() => {
-    scrollEndRef.current?.scrollIntoView({ block: 'end' })
-  }, [messages, pending])
+  useSync(messages, () => scrollEndRef.current?.scrollIntoView({ block: 'end' }))
+  useSync(pending, () => scrollEndRef.current?.scrollIntoView({ block: 'end' }))
 
-  useEffect(() => () => requestRef.current?.abort(), [])
+  useMountEffect(() => () => requestRef.current?.abort())
 
-  async function send(history: ChatMessage[]): Promise<void> {
+  function send(history: ChatMessage[]): Promise<void> {
     inputRef.current?.focus({ preventScroll: true })
     const controller = new AbortController()
     requestRef.current = controller
@@ -350,67 +317,24 @@ function Chatbot(): ReactElement {
     setRetryMessages(null)
     setMessages(history)
     const id = crypto.randomUUID()
-    let content = ''
-    try {
-      const response = await fetch(`${API}/chatbot`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: history.map(({ role, content }) => ({ role, content })),
-        }),
-        signal: controller.signal,
-      })
-      if (!response.ok || !response.body)
-        throw new Error(`Request failed (${response.status})`)
-      const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
-      let buffer = ''
-      let done = false
-      while (!done) {
-        const chunk = await reader.read()
-        if (chunk.done)
-          break
-        buffer += chunk.value
-        const lines = buffer.split('\n')
-        buffer = lines.pop() ?? ''
-        for (const rawLine of lines) {
-          const line = rawLine.trim()
-          if (!line.startsWith('data:'))
-            continue
-          const data = line.slice(5).trim()
-          if (data === '[DONE]') {
-            done = true
-            break
-          }
-          const event: { choices?: { delta?: { content?: string } }[], error?: { message?: string } } = JSON.parse(data)
-          if (event.error)
-            throw new Error(event.error.message ?? 'Chat service failed')
-          const delta = event.choices?.[0]?.delta?.content
-          if (delta) {
-            content += delta
-            setMessages([
-              ...history,
-              { id, role: 'assistant', content },
-            ])
-          }
+    return streamChat(history, controller.signal, content => setMessages([
+      ...history,
+      { id, role: 'assistant', content },
+    ]))
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(err instanceof Error
+            ? err.message
+            : 'Chat failed')
+          setRetryMessages(history)
         }
-      }
-      if (!done)
-        throw new Error('Chat response ended unexpectedly')
-    }
-    catch (err) {
-      if (!controller.signal.aborted) {
-        setError(err instanceof Error
-          ? err.message
-          : 'Chat failed')
-        setRetryMessages(history)
-      }
-    }
-    finally {
-      if (requestRef.current === controller) {
-        requestRef.current = null
-        setPending(false)
-      }
-    }
+      })
+      .finally(() => {
+        if (requestRef.current === controller) {
+          requestRef.current = null
+          setPending(false)
+        }
+      })
   }
 
   function submit(event: FormEvent): void {

@@ -1,17 +1,8 @@
 import { hexToRgb, THEME_TO_CSS } from './color-utils'
 
-// ---------------------------------------------------------------------------
-// Parse
-// ---------------------------------------------------------------------------
-
-/**
- * Parses a Windows .theme file (or raw `[Control Panel\Colors]` INI section)
- * and returns a map of CSS variable names → hex color strings.
- */
 export function parseThemeFile(content: string): Record<string, string> {
   const colors: Record<string, string> = {}
 
-  // Extract lines from [Control Panel\Colors] section, or treat whole input as INI lines
   const colorsSection = extractColorsSection(content)
   const lines = colorsSection.split('\n')
 
@@ -61,15 +52,9 @@ function extractColorsSection(content: string): string {
   if (inColorsSection)
     return sectionLines.join('\n')
 
-  // Fallback: treat entire content as INI color lines
   return content
 }
 
-// ---------------------------------------------------------------------------
-// Export
-// ---------------------------------------------------------------------------
-
-/** Ordered list of color property names for the .theme file export. */
 const EXPORT_ORDER = [
   'ButtonAlternateFace',
   'ButtonDkShadow',
@@ -105,9 +90,6 @@ const EXPORT_ORDER = [
   'InfoWindow',
 ]
 
-/**
- * Generates a full Windows .theme file from a CSS variable name → hex color map.
- */
 export function exportThemeFile(
   colors: Record<string, string>,
   displayName = 'My Theme',
@@ -165,10 +147,6 @@ SCRNSAVE.EXE=
 `
 }
 
-// ---------------------------------------------------------------------------
-// File Download
-// ---------------------------------------------------------------------------
-
 export function downloadThemeFile(content: string, filename = 'theme.theme'): void {
   const blob = new Blob([content], { type: 'text/plain' })
   const url = URL.createObjectURL(blob)
@@ -178,10 +156,6 @@ export function downloadThemeFile(content: string, filename = 'theme.theme'): vo
   a.click()
   URL.revokeObjectURL(url)
 }
-
-// ---------------------------------------------------------------------------
-// File Read Helper
-// ---------------------------------------------------------------------------
 
 export function readFileAsText(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

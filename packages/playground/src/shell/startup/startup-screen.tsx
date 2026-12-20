@@ -1,14 +1,8 @@
 import type { StartupPreloadState } from './use-startup-preload'
 import { ProgressIndicator } from '@murasaki-io/react98'
 import { assetPath } from '../../lib/asset-path'
-import { STARTUP_ARTWORK_DATA_URL } from './startup-artwork-data'
+import { STARTUP_ARTWORK_DATA_URL } from '../../lib/startup-artwork-data'
 
-/**
- * Hidden elements that force the browser to fetch system cursor files eagerly.
- * Browsers only load `.cur` resources when a CSS rule referencing them is
- * applied to a rendered element — defining the URL in a stylesheet alone is
- * not enough.  This block is removed once the desktop takes over.
- */
 const CURSOR_PRELOADS = [
   { path: '/cursor/working.cur', fallback: 'progress' },
   { path: '/cursor/busy.cur', fallback: 'wait' },
@@ -32,10 +26,6 @@ function fileLabel(path: string | null): string {
   return path.slice(path.lastIndexOf('/') + 1) || path
 }
 
-/**
- * Windows 98-style "Starting up..." panel shown while the playground
- * warms its critical icon/image cache before mounting the desktop.
- */
 export function StartupScreen({ preload, waitingForDesktopFiles }: StartupScreenProps): React.ReactElement {
   const percent = preload.total > 0
     ? Math.min(100, Math.round((preload.loaded / preload.total) * 100))
@@ -49,7 +39,6 @@ export function StartupScreen({ preload, waitingForDesktopFiles }: StartupScreen
 
   return (
     <div className="flex size-full cursor-wait items-center justify-center bg-(--background) px-4 py-6 text-(--button-text)">
-      {/* Force browser to fetch .cur files while the splash is visible. */}
       {CURSOR_PRELOADS.map(c => (
         <span
           key={c.path}

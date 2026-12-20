@@ -31,7 +31,7 @@ import {
   WindowStatusBar,
   WindowStatusBarField,
 } from '@murasaki-io/react98'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   associate,
   DEFAULT_PATH,
@@ -50,6 +50,7 @@ import { useProcess, useProcessActions, useProcessLaunch } from '../../../contex
 import { assetPath } from '../../../lib/asset-path'
 import { ICON } from '../../../lib/icons'
 import { EXPLORER_TOOLBAR_ICONS } from '../../../lib/playground-assets'
+import { useSync } from '../../../lib/react/use-sync'
 import { InactiveClickGuard } from '../../../shell/window/inactive-click-guard'
 import { DialogWindow } from '../../shared/dialog-window'
 import { FileGrid } from './file-grid'
@@ -60,7 +61,6 @@ import { sortNodes } from './sort'
 const ICONS = EXPLORER_TOOLBAR_ICONS
 const HISTORY_ICON = '/icons/explorer/history.png'
 
-// Order the Views toolbar button and Ctrl+cycling step through.
 const VIEW_CYCLE: readonly FileGridView[] = [
   'large',
   'small',
@@ -70,7 +70,6 @@ const VIEW_CYCLE: readonly FileGridView[] = [
 ]
 const RECENT_LIMIT = 10
 
-// Windows 98 embossed splitter grip: two 1px dotted columns.
 const SPLITTER_GRIP_STYLE = {
   backgroundImage:
     'linear-gradient(to bottom, var(--button-hilight) 1px, transparent 1px), linear-gradient(to bottom, var(--button-shadow) 1px, transparent 1px)',
@@ -84,7 +83,6 @@ interface NavState {
   index: number
 }
 
-/** Renders a label with a single underlined accelerator character. */
 function withAccel(text: string, index: number): ReactNode {
   return (
     <span>
@@ -149,7 +147,6 @@ function CloseGlyph(): ReactElement {
   )
 }
 
-/** History (recent locations) dropdown driven by the shared context menu. */
 function HistoryTrigger({ disabled, showText }: { disabled: boolean, showText?: boolean }): ReactElement {
   const { openAt } = useContextMenu()
   const iconState = disabled
@@ -183,11 +180,6 @@ interface FolderContentProps {
   onDropFiles: (files: File[]) => void
 }
 
-/**
- * Content pane wrapper: opens the shared context menu at the pointer (reporting
- * the item path or blank space), deselects on blank clicks, and accepts dropped
- * files into a writable folder.
- */
 function FolderContent({ children, writable, onContextTarget, onDeselect, onDropFiles }: FolderContentProps): ReactElement {
   const { openAt } = useContextMenu()
   const [dropActive, setDropActive] = useState(false)
@@ -372,7 +364,6 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
     ? displayNodes.find(node => node.path === selectedPath) ?? null
     : null
 
-  // Reset per-folder UI state on navigation.
   const [prevCanonical, setPrevCanonical] = useState(canonicalPath)
   if (prevCanonical !== canonicalPath) {
     setPrevCanonical(canonicalPath)
@@ -385,18 +376,13 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
     ].slice(0, RECENT_LIMIT))
   }
 
-  useEffect(() => {
-    title(windowId, folderNode
+  useSync(
+    folderNode
       ? folderNode.name
-      : getName(canonicalPath))
-  }, [
-    folderNode,
-    canonicalPath,
-    title,
-    windowId,
-  ])
+      : getName(canonicalPath),
+    folderTitle => title(windowId, folderTitle),
+  )
 
-  // Navigate to a folder requested at open time (e.g. the Recycle Bin icon).
   const [lastLaunchNonce, setLastLaunchNonce] = useState(launch?.nonce)
   if (lastLaunchNonce !== launch?.nonce && launch?.path) {
     setLastLaunchNonce(launch.nonce)
@@ -508,16 +494,16 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
     setConfirmRecycle(null)
     if (selectedPath === node.path)
       setSelectedPath(null)
-    try {
-      const recycled = await fs.recycle(node.path)
-      if (!recycled)
-        throw new Error('This item cannot be moved to the Recycle Bin.')
-    }
-    catch (error) {
-      setOperationError(error instanceof Error
-        ? error.message
-        : 'The item could not be moved to the Recycle Bin.')
-    }
+    await fs.recycle(node.path)
+      .then((recycled) => {
+        if (!recycled)
+          throw new Error('This item cannot be moved to the Recycle Bin.')
+      })
+      .catch((error: unknown) => {
+        setOperationError(error instanceof Error
+          ? error.message
+          : 'The item could not be moved to the Recycle Bin.')
+      })
   }
 
   const requestRecycle = (node: VfsNode): void => {
@@ -527,16 +513,16 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
   const restore = async (node: VfsNode): Promise<void> => {
     if (selectedPath === node.path)
       setSelectedPath(null)
-    try {
-      const restored = await fs.restore(node.path)
-      if (!restored)
-        throw new Error('This item could not be restored.')
-    }
-    catch (error) {
-      setOperationError(error instanceof Error
-        ? error.message
-        : 'This item could not be restored.')
-    }
+    await fs.restore(node.path)
+      .then((restored) => {
+        if (!restored)
+          throw new Error('This item could not be restored.')
+      })
+      .catch((error: unknown) => {
+        setOperationError(error instanceof Error
+          ? error.message
+          : 'This item could not be restored.')
+      })
   }
 
   const paste = async (targetPath = canonicalPath): Promise<void> => {
@@ -596,12 +582,8 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
     if (!writable || files.length === 0)
       return
     setImportState({ done: 0, total: files.length })
-    try {
-      await fs.importFiles(canonicalPath, files, (done, total) => setImportState({ done, total }))
-    }
-    finally {
-      setImportState(null)
-    }
+    await fs.importFiles(canonicalPath, files, (done, total) => setImportState({ done, total }))
+      .finally(() => setImportState(null))
   }
 
   const toggleSearch = (): void => {
@@ -737,7 +719,6 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
         </WindowMenuBar>
       </InactiveClickGuard>
 
-      {/* Toolbar (Standard Buttons) */}
       {showStandardButtons && !inRecycleBin && (
         <div className="flex items-stretch gap-0.5 border-b border-(--button-shadow) bg-(--button-face) px-1 py-0.5">
           <ToolbarButton label="Back" icon={canBack ? ICONS.back : ICONS.backDisabled} disabled={!canBack} showText={showToolbarText} onClick={back} />
@@ -767,7 +748,6 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
         </div>
       )}
 
-      {/* Address bar */}
       {showAddressBar && !inRecycleBin && (
         <div className="flex items-center gap-2 border-b border-(--button-shadow) bg-(--button-face) px-2 py-0.5">
           <span className="shrink-0 text-(--button-text)">Address</span>
@@ -800,7 +780,6 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
         </div>
       )}
 
-      {/* Search bar */}
       {showSearch && (
         <div className="flex items-center gap-2 border-b border-(--button-shadow) bg-(--button-face) px-2 py-1">
           <img src={assetPath(ICON.searchFile.sm)} alt="" className="size-4 shrink-0 pixelated" draggable={false} />
@@ -815,7 +794,6 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
         </div>
       )}
 
-      {/* Split view */}
       <div className="m-0.5 flex min-h-0 flex-1 bg-(--window) shadow-(--shadow-border-field)">
         {showTree && !inRecycleBin && (
           <>
@@ -949,7 +927,6 @@ export function MyDocuments({ windowId }: ProcessComponentProps): ReactElement {
         </ContextMenu>
       </div>
 
-      {/* Status bar */}
       {showStatusBar && (
         <WindowStatusBar>
           <WindowStatusBarField grow>

@@ -13,6 +13,12 @@ export const PLAYGROUND_INDEXED_DB = {
 
 export const PLAYGROUND_STORAGE_KEYS = {
   theme: 'murasaki-theme',
+  customSystemColors: 'murasaki-custom-system-colors',
+  customSystemColorsLabel: 'murasaki-custom-system-colors-label',
+  desktopIconScheme: 'murasaki-desktop-icon-scheme',
+  customDesktopIcons: 'murasaki-custom-desktop-icons',
+  activeDesktopThemeId: 'murasaki-active-desktop-theme-id',
+  savedDesktopThemes: 'murasaki-saved-desktop-themes',
   desktopLayoutV1: 'murasaki.desktop.layout.v1',
   desktopLayoutV2: 'murasaki.desktop.layout.v2',
   crtEffect: 'murasaki-crt-effect',
@@ -37,6 +43,12 @@ export const PLAYGROUND_STORAGE_KEYS = {
 
 export const PLAYGROUND_LOCAL_STORAGE_KEYS = [
   PLAYGROUND_STORAGE_KEYS.theme,
+  PLAYGROUND_STORAGE_KEYS.customSystemColors,
+  PLAYGROUND_STORAGE_KEYS.customSystemColorsLabel,
+  PLAYGROUND_STORAGE_KEYS.desktopIconScheme,
+  PLAYGROUND_STORAGE_KEYS.customDesktopIcons,
+  PLAYGROUND_STORAGE_KEYS.activeDesktopThemeId,
+  PLAYGROUND_STORAGE_KEYS.savedDesktopThemes,
   PLAYGROUND_STORAGE_KEYS.desktopLayoutV1,
   PLAYGROUND_STORAGE_KEYS.desktopLayoutV2,
   PLAYGROUND_STORAGE_KEYS.crtEffect,

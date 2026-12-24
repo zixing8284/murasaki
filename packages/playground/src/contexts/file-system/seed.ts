@@ -1,5 +1,7 @@
+import type { AppId } from '../process/directory'
 import type { VfsNode } from './types'
 import { ICON } from '../../lib/icons'
+import { APP_ID } from '../process/directory'
 import { associate } from './associations'
 import { joinPath, ROOT_PATH } from './vfs-path'
 
@@ -10,6 +12,10 @@ interface SeedFile {
   mimeType?: string
   assetUrl?: string
   textContent?: string
+  icon?: string
+  kind?: string
+  openApp?: AppId
+  system?: boolean
 }
 
 interface SeedFolder {
@@ -186,7 +192,44 @@ const tree: SeedFolder = {
           name: 'Control Panel',
           icon: ICON.controlPanel.sm,
           system: true,
-          children: [],
+          children: [
+            {
+              type: 'file',
+              name: 'Display Properties',
+              size: 0,
+              icon: ICON.displaySettings.sm,
+              kind: 'System Object',
+              openApp: APP_ID.DISPLAY_PROPERTIES,
+              system: true,
+            },
+            {
+              type: 'file',
+              name: 'Desktop Themes',
+              size: 0,
+              icon: ICON.themes.sm,
+              kind: 'System Object',
+              openApp: APP_ID.DESKTOP_THEMES,
+              system: true,
+            },
+            {
+              type: 'file',
+              name: 'Mouse Properties',
+              size: 0,
+              icon: ICON.mouse.sm,
+              kind: 'System Object',
+              openApp: APP_ID.MOUSE_PROPERTIES,
+              system: true,
+            },
+            {
+              type: 'file',
+              name: 'Taskbar Properties',
+              size: 0,
+              icon: ICON.taskbar.sm,
+              kind: 'System Object',
+              openApp: APP_ID.TASKBAR_PROPERTIES,
+              system: true,
+            },
+          ],
         },
         {
           type: 'folder',
@@ -250,16 +293,17 @@ function flatten(node: SeedNode, parentPath: string, out: VfsNode[]): void {
     parentPath,
     name: node.name,
     type: 'file',
-    icon: association.icon,
-    kind: association.kind,
+    icon: node.icon ?? association.icon,
+    kind: node.kind ?? association.kind,
     size: node.size,
     createdAt: SEED_TIME,
     modifiedAt: SEED_TIME,
     mimeType: node.mimeType,
-    openApp: association.openApp,
+    openApp: node.openApp ?? association.openApp,
     assetUrl: node.assetUrl,
     textContent: node.textContent,
     hasBlob: false,
+    system: node.system,
   })
 }
 

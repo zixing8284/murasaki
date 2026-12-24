@@ -4,6 +4,7 @@ import { Button, GroupBox, ScrollArea, Select, SelectContent, SelectItem, Select
 import { useState } from 'react'
 import { useCursorScheme } from '../../../contexts/cursor-scheme'
 import { useProcessActions } from '../../../contexts/process/hooks'
+import { useActiveDesktopThemeId } from '../../../hooks/use-system-theme'
 import { assetPath } from '../../../lib/asset-path'
 import {
   CURSOR_SCHEME_IDS,
@@ -26,21 +27,25 @@ function PointerImage({ src, className }: { src: string, className?: string }): 
 export function MouseProperties({ windowId }: ProcessComponentProps): React.ReactElement {
   const { close } = useProcessActions()
   const { schemeId, setSchemeId } = useCursorScheme()
+  const [, setActiveDesktopThemeId] = useActiveDesktopThemeId()
 
-  const [draftId, setDraftId] = useState<CursorSchemeId>(schemeId)
-  const [appliedId, setAppliedId] = useState<CursorSchemeId>(schemeId)
+  const [draftId, setDraftId] = useState<CursorSchemeId | null>(null)
   const [selectedIndex, setSelectedIndex] = useState(0)
-  const scheme = CURSOR_SCHEMES[draftId]
-  const hasPendingChanges = draftId !== appliedId
+  const effectiveId = draftId ?? schemeId
+  const scheme = CURSOR_SCHEMES[effectiveId] ?? CURSOR_SCHEMES[DEFAULT_CURSOR_SCHEME_ID]
+  const hasPendingChanges = draftId !== null && draftId !== schemeId
 
   const chooseScheme = (id: CursorSchemeId): void => {
-    setDraftId(id)
+    setDraftId(id === schemeId
+      ? null
+      : id)
     setSelectedIndex(0)
   }
 
   const handleApply = (): void => {
-    setSchemeId(draftId)
-    setAppliedId(draftId)
+    setSchemeId(effectiveId)
+    setActiveDesktopThemeId(null)
+    setDraftId(null)
   }
 
   const handleOk = (): void => {
@@ -78,7 +83,7 @@ export function MouseProperties({ windowId }: ProcessComponentProps): React.Reac
               <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <Select
                   name="cursor-scheme"
-                  value={draftId}
+                  value={effectiveId}
                   onValueChange={value => chooseScheme(value as CursorSchemeId)}
                 >
                   <SelectTrigger aria-label="Cursor scheme" className="w-full">
@@ -131,7 +136,7 @@ export function MouseProperties({ windowId }: ProcessComponentProps): React.Reac
           <div className="flex justify-end gap-(--grouped-button-spacing)">
             <Button
               onClick={() => chooseScheme(DEFAULT_CURSOR_SCHEME_ID)}
-              disabled={draftId === DEFAULT_CURSOR_SCHEME_ID}
+              disabled={effectiveId === DEFAULT_CURSOR_SCHEME_ID}
               className="min-w-20"
             >
               Use Default

@@ -47,9 +47,11 @@ interface WallpaperTabProps {
   selectedDesktopBgColor: string
   onDesktopBgColorChange: (value: string) => void
   onDesktopBgColorInput: (value: string) => void
+  onDesktopBgColorCancel?: (value: string) => void
   selectedIconLabelBgColor: string
   onIconLabelBgColorChange: (value: string) => void
   onIconLabelBgColorInput: (value: string) => void
+  onIconLabelBgColorCancel?: (value: string) => void
   customWallpapers: WallpaperImageEntry[]
   onCustomWallpaperAdd: (entry: WallpaperImageEntry) => void
 }
@@ -60,9 +62,11 @@ export function WallpaperTab({
   selectedDesktopBgColor,
   onDesktopBgColorChange,
   onDesktopBgColorInput,
+  onDesktopBgColorCancel,
   selectedIconLabelBgColor,
   onIconLabelBgColorChange,
   onIconLabelBgColorInput,
+  onIconLabelBgColorCancel,
   customWallpapers,
   onCustomWallpaperAdd,
 }: WallpaperTabProps): React.ReactElement {
@@ -99,7 +103,10 @@ export function WallpaperTab({
 
   function handleDesktopBgColorCancel(value: string): void {
     desktopBgInput.cancel()
-    onDesktopBgColorInput(value)
+    if (onDesktopBgColorCancel)
+      onDesktopBgColorCancel(value)
+    else
+      onDesktopBgColorInput(value)
   }
 
   function handleIconLabelBgColorCommit(value: string): void {
@@ -109,7 +116,10 @@ export function WallpaperTab({
 
   function handleIconLabelBgColorCancel(value: string): void {
     iconLabelBgInput.cancel()
-    onIconLabelBgColorInput(value)
+    if (onIconLabelBgColorCancel)
+      onIconLabelBgColorCancel(value)
+    else
+      onIconLabelBgColorInput(value)
   }
 
   async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>): Promise<void> {

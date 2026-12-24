@@ -1,20 +1,34 @@
+import type { Dispatch, SetStateAction } from 'react'
 import type { ProcessComponentProps } from '../../../contexts/process/types'
+import type { WallpaperImageEntry } from '../../../lib/wallpaper-storage'
 import type { WallpaperSettings } from '../../../lib/wallpapers'
+import type { AppearanceSelection } from './form-state'
 import { Button, Tab, TabList, Tabs, useTheme } from '@murasaki-io/react98'
-import { useReducer } from 'react'
+import { useReducer, useState } from 'react'
 import { useProcessActions } from '../../../contexts/process/hooks'
 import { areCrtTuningSettingsEqual, useCrtTuning } from '../../../hooks/use-crt-tuning'
 import { useDesktopBgColor, useIconLabelBgColor } from '../../../hooks/use-desktop-colors'
+import { useDesktopIconAssets } from '../../../hooks/use-desktop-icons'
 import { useCrtEffect, useFillScreen, useGradientTitlebar, useMonitorFrame } from '../../../hooks/use-display-toggles'
 import { useIsMobile } from '../../../hooks/use-is-mobile'
+import { useActiveDesktopThemeId, useCustomSystemColors, useCustomSystemColorsLabel } from '../../../hooks/use-system-theme'
 import { areWallpaperSettingsEqual, useWallpaper } from '../../../hooks/use-wallpaper'
+import { getAppearanceSchemeDesktopColor } from '../../../lib/desktop-themes'
 import { useMountEffect } from '../../../lib/react/use-mount-effect'
 import { listWallpaperImages } from '../../../lib/wallpaper-storage'
 import { ModalWindowHost } from '../../../shell/window/modal-window-host'
 import { AppearanceTab } from './appearance-tab'
-import { formReducer } from './form-state'
-import { ThemeTab } from './theme-tab'
+import { EffectsTab } from './effects-tab'
+import { displayFormReducer, INITIAL_DISPLAY_FORM_STATE } from './form-state'
 import { WallpaperTab } from './wallpaper-tab'
+
+function areAppearanceSelectionsEqual(a: AppearanceSelection, b: AppearanceSelection): boolean {
+  if (a.kind === 'built-in' && b.kind === 'built-in')
+    return a.themeId === b.themeId
+  if (a.kind === 'custom' && b.kind === 'custom')
+    return a.label === b.label && a.colors.buttonFace === b.colors.buttonFace && a.colors.activeTitle === b.colors.activeTitle && a.colors.background === b.colors.background
+  return false
+}
 
 export function DisplayProperties({ windowId }: ProcessComponentProps): React.ReactElement | null {
   const { themeId: currentThemeId, setTheme } = useTheme()
@@ -28,29 +42,20 @@ export function DisplayProperties({ windowId }: ProcessComponentProps): React.Re
   const [currentWallpaper, setWallpaper] = useWallpaper()
   const [currentDesktopBgColor, setDesktopBgColor] = useDesktopBgColor()
   const [currentIconLabelBgColor, setIconLabelBgColor] = useIconLabelBgColor()
+  const [currentCustomColors, setCustomSystemColors] = useCustomSystemColors()
+  const [currentCustomColorsLabel, setCustomSystemColorsLabel] = useCustomSystemColorsLabel()
+  const [, setActiveDesktopThemeId] = useActiveDesktopThemeId()
+  const desktopIconAssets = useDesktopIconAssets()
 
-  const [form, dispatch] = useReducer(formReducer, {
-    selectedTheme: currentThemeId,
-    committedCrtEnabled: currentCrtEnabled,
-    committedCrtTuning: currentCrtTuning,
-    committedMonitorFrame: currentMonitorFrame,
-    committedFillScreen: currentFillScreen,
-    committedGradientEnabled: currentGradientEnabled,
-    selectedWallpaper: currentWallpaper,
-    selectedDesktopBgColor: currentDesktopBgColor,
-    selectedIconLabelBgColor: currentIconLabelBgColor,
-    committedWallpaper: currentWallpaper,
-    committedDesktopBgColor: currentDesktopBgColor,
-    committedIconLabelBgColor: currentIconLabelBgColor,
-    customWallpapers: [],
-  })
+  const [form, dispatch] = useReducer(displayFormReducer, INITIAL_DISPLAY_FORM_STATE)
+  const [customWallpapers, setCustomWallpapers]: [WallpaperImageEntry[], Dispatch<SetStateAction<WallpaperImageEntry[]>>] = useState([])
 
   useMountEffect(() => {
     let active = true
     listWallpaperImages()
       .then((entries) => {
         if (active)
-          dispatch({ type: 'SET_CUSTOM_WALLPAPERS', value: entries })
+          setCustomWallpapers(entries)
       })
       .catch(() => {})
     return () => {
@@ -58,31 +63,74 @@ export function DisplayProperties({ windowId }: ProcessComponentProps): React.Re
     }
   })
 
-  const hasPendingChanges = form.selectedTheme !== currentThemeId
-    || currentCrtEnabled !== form.committedCrtEnabled
-    || !areCrtTuningSettingsEqual(currentCrtTuning, form.committedCrtTuning)
-    || currentMonitorFrame !== form.committedMonitorFrame
-    || currentFillScreen !== form.committedFillScreen
-    || currentGradientEnabled !== form.committedGradientEnabled
-    || !areWallpaperSettingsEqual(form.selectedWallpaper, form.committedWallpaper)
-    || form.selectedDesktopBgColor !== form.committedDesktopBgColor
-    || form.selectedIconLabelBgColor !== form.committedIconLabelBgColor
+  const committedAppearance = currentCustomColors
+    ? { kind: 'custom' as const, colors: currentCustomColors, label: currentCustomColorsLabel || 'Custom' }
+    : { kind: 'built-in' as const, themeId: currentThemeId }
+
+  const selectedAppearance = form.draftAppearance ?? committedAppearance
+  const selectedWallpaper = form.draftWallpaper ?? currentWallpaper
+  const selectedDesktopBgColor = form.draftDesktopBgColor ?? currentDesktopBgColor
+  const selectedIconLabelBgColor = form.draftIconLabelBgColor ?? currentIconLabelBgColor
+
+  const hasCrtPending = (form.baselines.crtEnabled !== null && currentCrtEnabled !== form.baselines.crtEnabled)
+    || (form.baselines.crtTuning !== null && !areCrtTuningSettingsEqual(currentCrtTuning, form.baselines.crtTuning))
+    || (form.baselines.monitorFrame !== null && currentMonitorFrame !== form.baselines.monitorFrame)
+    || (form.baselines.fillScreen !== null && currentFillScreen !== form.baselines.fillScreen)
+    || (form.baselines.gradientEnabled !== null && currentGradientEnabled !== form.baselines.gradientEnabled)
+
+  const hasPendingChanges = form.draftAppearance !== null
+    || form.draftWallpaper !== null
+    || form.draftDesktopBgColor !== null
+    || form.draftIconLabelBgColor !== null
+    || hasCrtPending
 
   const applySettings = (): void => {
-    if (form.selectedTheme !== currentThemeId) {
-      setTheme(form.selectedTheme)
+    let modifiedDesktopAppearance = false
+
+    if (form.draftAppearance !== null) {
+      modifiedDesktopAppearance = true
+      if (form.draftAppearance.kind === 'built-in') {
+        setTheme(form.draftAppearance.themeId)
+        setCustomSystemColors(null)
+        setCustomSystemColorsLabel(null)
+        if (form.draftDesktopBgColor === null) {
+          const schemeBgColor = getAppearanceSchemeDesktopColor(form.draftAppearance.themeId)
+          setDesktopBgColor(schemeBgColor)
+          setIconLabelBgColor(schemeBgColor)
+        }
+      }
+      else {
+        setTheme('windows-standard')
+        setCustomSystemColors(form.draftAppearance.colors)
+        setCustomSystemColorsLabel(form.draftAppearance.label)
+        if (form.draftDesktopBgColor === null) {
+          setDesktopBgColor(form.draftAppearance.colors.background)
+          setIconLabelBgColor(form.draftAppearance.colors.background)
+        }
+      }
     }
-    dispatch({ type: 'SET_COMMITTED_CRT_ENABLED', value: currentCrtEnabled })
-    dispatch({ type: 'SET_COMMITTED_CRT_TUNING', value: currentCrtTuning })
-    dispatch({ type: 'SET_COMMITTED_MONITOR_FRAME', value: currentMonitorFrame })
-    dispatch({ type: 'SET_COMMITTED_FILL_SCREEN', value: currentFillScreen })
-    dispatch({ type: 'SET_COMMITTED_GRADIENT_ENABLED', value: currentGradientEnabled })
-    setWallpaper(form.selectedWallpaper)
-    setDesktopBgColor(form.selectedDesktopBgColor)
-    setIconLabelBgColor(form.selectedIconLabelBgColor)
-    dispatch({ type: 'SET_COMMITTED_WALLPAPER', value: form.selectedWallpaper })
-    dispatch({ type: 'SET_COMMITTED_DESKTOP_BG_COLOR', value: form.selectedDesktopBgColor })
-    dispatch({ type: 'SET_COMMITTED_ICON_LABEL_BG_COLOR', value: form.selectedIconLabelBgColor })
+
+    if (form.draftWallpaper !== null) {
+      if (!areWallpaperSettingsEqual(form.draftWallpaper, currentWallpaper))
+        modifiedDesktopAppearance = true
+      setWallpaper(form.draftWallpaper)
+    }
+
+    if (form.draftDesktopBgColor !== null) {
+      modifiedDesktopAppearance = true
+      setDesktopBgColor(form.draftDesktopBgColor)
+    }
+
+    if (form.draftIconLabelBgColor !== null) {
+      modifiedDesktopAppearance = true
+      setIconLabelBgColor(form.draftIconLabelBgColor)
+    }
+
+    if (modifiedDesktopAppearance) {
+      setActiveDesktopThemeId(null)
+    }
+
+    dispatch({ type: 'COMMIT_ALL' })
   }
 
   const handleOk = (): void => {
@@ -91,102 +139,149 @@ export function DisplayProperties({ windowId }: ProcessComponentProps): React.Re
   }
 
   const handleCancel = (): void => {
-    if (currentCrtEnabled !== form.committedCrtEnabled) {
-      setCrtEnabled(form.committedCrtEnabled)
+    if (form.baselines.crtEnabled !== null && currentCrtEnabled !== form.baselines.crtEnabled) {
+      setCrtEnabled(form.baselines.crtEnabled)
     }
-    if (!areCrtTuningSettingsEqual(currentCrtTuning, form.committedCrtTuning)) {
-      setCrtTuning(form.committedCrtTuning)
+    if (form.baselines.crtTuning !== null && !areCrtTuningSettingsEqual(currentCrtTuning, form.baselines.crtTuning)) {
+      setCrtTuning(form.baselines.crtTuning)
     }
-    if (currentMonitorFrame !== form.committedMonitorFrame) {
-      setMonitorFrame(form.committedMonitorFrame)
+    if (form.baselines.monitorFrame !== null && currentMonitorFrame !== form.baselines.monitorFrame) {
+      setMonitorFrame(form.baselines.monitorFrame)
     }
-    if (currentFillScreen !== form.committedFillScreen) {
-      setFillScreen(form.committedFillScreen)
+    if (form.baselines.fillScreen !== null && currentFillScreen !== form.baselines.fillScreen) {
+      setFillScreen(form.baselines.fillScreen)
     }
-    if (currentGradientEnabled !== form.committedGradientEnabled) {
-      setGradientEnabled(form.committedGradientEnabled)
+    if (form.baselines.gradientEnabled !== null && currentGradientEnabled !== form.baselines.gradientEnabled) {
+      setGradientEnabled(form.baselines.gradientEnabled)
     }
-    if (!areWallpaperSettingsEqual(form.selectedWallpaper, form.committedWallpaper)) {
-      setWallpaper(form.committedWallpaper)
+    if (form.draftDesktopBgColorOriginal !== null) {
+      setDesktopBgColor(form.draftDesktopBgColorOriginal)
     }
-    if (form.selectedDesktopBgColor !== form.committedDesktopBgColor) {
-      setDesktopBgColor(form.committedDesktopBgColor)
-    }
-    if (form.selectedIconLabelBgColor !== form.committedIconLabelBgColor) {
-      setIconLabelBgColor(form.committedIconLabelBgColor)
+    if (form.draftIconLabelBgColorOriginal !== null) {
+      setIconLabelBgColor(form.draftIconLabelBgColorOriginal)
     }
     actions.close(windowId)
   }
 
   function handleSelectedWallpaperChange(next: WallpaperSettings): void {
-    dispatch({ type: 'SET_SELECTED_WALLPAPER', value: next })
+    dispatch({
+      type: 'SET_DRAFT_WALLPAPER',
+      value: areWallpaperSettingsEqual(next, currentWallpaper)
+        ? null
+        : next,
+    })
   }
 
   function handleDesktopBgColorChange(nextColor: string): void {
-    dispatch({ type: 'SET_SELECTED_DESKTOP_BG_COLOR', value: nextColor })
+    dispatch({ type: 'SET_DRAFT_DESKTOP_BG_COLOR', value: nextColor, originalCurrent: currentDesktopBgColor })
     setDesktopBgColor(nextColor)
   }
 
   function handleDesktopBgColorInput(nextColor: string): void {
+    dispatch({ type: 'SET_DRAFT_DESKTOP_BG_COLOR', value: nextColor, originalCurrent: currentDesktopBgColor })
     setDesktopBgColor(nextColor)
   }
 
+  function handleDesktopBgColorCancel(revertTo: string): void {
+    dispatch({ type: 'REVERT_DRAFT_DESKTOP_BG_COLOR', revertTo })
+    setDesktopBgColor(revertTo)
+  }
+
   function handleIconLabelBgColorChange(nextColor: string): void {
-    dispatch({ type: 'SET_SELECTED_ICON_LABEL_BG_COLOR', value: nextColor })
+    dispatch({ type: 'SET_DRAFT_ICON_LABEL_BG_COLOR', value: nextColor, originalCurrent: currentIconLabelBgColor })
     setIconLabelBgColor(nextColor)
   }
 
   function handleIconLabelBgColorInput(nextColor: string): void {
+    dispatch({ type: 'SET_DRAFT_ICON_LABEL_BG_COLOR', value: nextColor, originalCurrent: currentIconLabelBgColor })
     setIconLabelBgColor(nextColor)
+  }
+
+  function handleIconLabelBgColorCancel(revertTo: string): void {
+    dispatch({ type: 'REVERT_DRAFT_ICON_LABEL_BG_COLOR', revertTo })
+    setIconLabelBgColor(revertTo)
+  }
+
+  function handleCrtEnabledChange(next: boolean): void {
+    dispatch({ type: 'CAPTURE_CRT_ENABLED_BASELINE', value: currentCrtEnabled })
+    setCrtEnabled(next)
+  }
+
+  function handleCrtTuningChange(next: typeof currentCrtTuning): void {
+    dispatch({ type: 'CAPTURE_CRT_TUNING_BASELINE', value: currentCrtTuning })
+    setCrtTuning(next)
+  }
+
+  function handleMonitorFrameChange(next: boolean): void {
+    dispatch({ type: 'CAPTURE_MONITOR_FRAME_BASELINE', value: currentMonitorFrame })
+    setMonitorFrame(next)
+  }
+
+  function handleFillScreenChange(next: boolean): void {
+    dispatch({ type: 'CAPTURE_FILL_SCREEN_BASELINE', value: currentFillScreen })
+    setFillScreen(next)
+  }
+
+  function handleGradientEnabledChange(next: boolean): void {
+    dispatch({ type: 'CAPTURE_GRADIENT_ENABLED_BASELINE', value: currentGradientEnabled })
+    setGradientEnabled(next)
   }
 
   return (
     <ModalWindowHost windowId={windowId}>
       <div className="flex h-full min-h-0 flex-col gap-3">
-        <Tabs defaultValue="theme" className="min-h-0 w-full flex-1" keepMounted>
+        <Tabs defaultValue="wallpaper" className="min-h-0 w-full flex-1" keepMounted>
           <TabList>
-            <Tab value="theme">Theme</Tab>
-            <Tab value="wallpaper">Wallpaper</Tab>
+            <Tab value="wallpaper">Background</Tab>
             <Tab value="appearance">Appearance</Tab>
+            <Tab value="effects">Effects</Tab>
           </TabList>
 
-          <ThemeTab
-            selectedTheme={form.selectedTheme}
-            onSelectedThemeChange={value => dispatch({ type: 'SET_SELECTED_THEME', value })}
-            currentGradientEnabled={currentGradientEnabled}
-          />
-
           <WallpaperTab
-            selectedWallpaper={form.selectedWallpaper}
+            selectedWallpaper={selectedWallpaper}
             onSelectedWallpaperChange={handleSelectedWallpaperChange}
-            selectedDesktopBgColor={form.selectedDesktopBgColor}
+            selectedDesktopBgColor={selectedDesktopBgColor}
             onDesktopBgColorChange={handleDesktopBgColorChange}
             onDesktopBgColorInput={handleDesktopBgColorInput}
-            selectedIconLabelBgColor={form.selectedIconLabelBgColor}
+            onDesktopBgColorCancel={handleDesktopBgColorCancel}
+            selectedIconLabelBgColor={selectedIconLabelBgColor}
             onIconLabelBgColorChange={handleIconLabelBgColorChange}
             onIconLabelBgColorInput={handleIconLabelBgColorInput}
-            customWallpapers={form.customWallpapers}
-            onCustomWallpaperAdd={entry => dispatch({ type: 'ADD_CUSTOM_WALLPAPER', value: entry })}
+            onIconLabelBgColorCancel={handleIconLabelBgColorCancel}
+            customWallpapers={customWallpapers}
+            onCustomWallpaperAdd={entry => setCustomWallpapers(prev => [...prev, entry])}
           />
 
           <AppearanceTab
+            selectedAppearance={selectedAppearance}
+            onSelectedAppearanceChange={value => dispatch({
+              type: 'SET_DRAFT_APPEARANCE',
+              value: areAppearanceSelectionsEqual(value, committedAppearance)
+                ? null
+                : value,
+            })}
+            currentGradientEnabled={currentGradientEnabled}
+            desktopIconAssets={desktopIconAssets}
+          />
+
+          <EffectsTab
             canUseMonitorFrame={!isMobile}
             canToggleFillScreen={!isMobile}
             currentMonitorFrame={currentMonitorFrame}
-            onMonitorFrameChange={setMonitorFrame}
+            onMonitorFrameChange={handleMonitorFrameChange}
             currentFillScreen={currentFillScreen}
-            onFillScreenChange={setFillScreen}
+            onFillScreenChange={handleFillScreenChange}
             currentCrtEnabled={currentCrtEnabled}
-            onCrtEnabledChange={setCrtEnabled}
+            onCrtEnabledChange={handleCrtEnabledChange}
             currentCrtTuning={currentCrtTuning}
-            onCrtTuningChange={setCrtTuning}
+            onCrtTuningChange={handleCrtTuningChange}
             currentGradientEnabled={currentGradientEnabled}
-            onGradientEnabledChange={setGradientEnabled}
+            onGradientEnabledChange={handleGradientEnabledChange}
           />
         </Tabs>
 
         <div className="flex justify-end gap-(--grouped-button-spacing)">
-          <Button onClick={handleOk} className="min-w-18.75">Apply and close</Button>
+          <Button onClick={handleOk} className="min-w-18.75">OK</Button>
           <Button onClick={handleCancel} className="min-w-18.75">Cancel</Button>
           <Button
             onClick={applySettings}

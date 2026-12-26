@@ -21,6 +21,12 @@ can differ.
 
 ## Toolbars and status
 
+- The Quick Launch overflow glyph uses a small double chevron on an integer
+  pixel grid, inherits button text color, and stays crisp without scaling its
+  SVG viewBox to a different size. Its precise shape is a project approximation:
+  the available [Microsoft reference](https://learn.microsoft.com/en-us/windows/win32/controls/cc-faq-ietoolbar)
+  documents a later Internet Explorer rebar chevron, not Windows 98 taskbar pixels.
+  The current button expands the strip rather than opening the reference's menu.
 - Toolbar actions should have keyboard access and normally be available through
   another command route, because a toolbar can be hidden. A property action
   applies to the relevant current selection; an operation needing further input

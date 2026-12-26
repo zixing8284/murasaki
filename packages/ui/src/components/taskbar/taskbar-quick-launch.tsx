@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+import { getScreenFromLocalMatrix, scaleMagnitude } from '../../lib/pointer-transform'
 import { cn } from '../../lib/utils'
 
 import { ExpandArrowIcon } from './taskbar-icons'
@@ -46,7 +47,7 @@ function QuickLaunchDivider({
   onMouseDown,
 }: {
   isDragging: boolean
-  onMouseDown: () => void
+  onMouseDown: (clientX: number) => void
 }): React.ReactElement {
   return (
     <div className="flex items-center mx-0.5 gap-px">
@@ -56,19 +57,20 @@ function QuickLaunchDivider({
         aria-orientation="vertical"
         tabIndex={0}
         className={cn(
-          'shadow-(--shadow-raised) h-5 cursor-ew-resize',
+          'shadow-(--shadow-raised) h-5 w-1 cursor-ew-resize',
           isDragging
-            ? 'w-1.5 bg-(--button-shadow) flex items-center justify-center'
-            : 'w-1',
+            ? 'bg-(--button-shadow) flex items-center justify-center'
+            : '',
         )}
         onMouseDown={(e) => {
           e.preventDefault()
-          onMouseDown()
+          onMouseDown(e.clientX)
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            onMouseDown()
+            const rect = e.currentTarget.getBoundingClientRect()
+            onMouseDown((rect.left + rect.right) / 2)
           }
         }}
         title="Drag to resize Quick Launch"
@@ -97,11 +99,10 @@ export function TaskbarQuickLaunch({
 }: TaskbarQuickLaunchProps): React.ReactElement {
   const [uncontrolledVisibleCount, setUncontrolledVisibleCount] = useState(() => clampVisibleCount(defaultVisibleCount, icons.length))
   const [dragWidth, setDragWidth] = useState<number | null>(null)
-  const [isDragging, setIsDragging] = useState(false)
+  const [drag, setDrag] = useState<{ startX: number, startWidth: number, scale: number } | null>(null)
   const quickLaunchRef = useRef<HTMLDivElement>(null)
 
   const maxQuickLaunchWidth = icons.length * iconStepWidth
-  const minVisibleCount = Math.min(clampVisibleCount(defaultVisibleCount, icons.length), icons.length)
   const resolvedVisibleCount = clampVisibleCount(visibleCount ?? uncontrolledVisibleCount, icons.length)
   const quickLaunchWidth = dragWidth ?? resolvedVisibleCount * iconStepWidth
 
@@ -129,26 +130,26 @@ export function TaskbarQuickLaunch({
     setVisibleIconCount(icons.length)
   }
 
-  const handleStartDrag = (): void => {
-    setIsDragging(true)
+  const handleStartDrag = (clientX: number): void => {
+    if (!quickLaunchRef.current)
+      return
+    setDrag({
+      startX: clientX,
+      startWidth: quickLaunchWidth,
+      scale: scaleMagnitude(getScreenFromLocalMatrix(quickLaunchRef.current)),
+    })
   }
 
   useEffect(() => {
-    if (!isDragging)
+    if (!drag)
       return
 
     const handleMouseMove = (e: MouseEvent): void => {
-      if (!quickLaunchRef.current)
-        return
-
-      const quickLaunchRect = quickLaunchRef.current.getBoundingClientRect()
-      const newWidth = e.clientX - quickLaunchRect.left
-
+      const newWidth = drag.startWidth + (e.clientX - drag.startX) / drag.scale
       const snappedWidth = Math.round(newWidth / iconStepWidth) * iconStepWidth
 
       const elasticMax = maxQuickLaunchWidth + iconStepWidth
-      const minQuickLaunchWidth = iconStepWidth * minVisibleCount
-      const clampedWidth = Math.max(minQuickLaunchWidth, Math.min(snappedWidth, elasticMax))
+      const clampedWidth = Math.max(0, Math.min(snappedWidth, elasticMax))
 
       setDragWidth(clampedWidth)
       setVisibleIconCount(Math.min(Math.floor(clampedWidth / iconStepWidth), icons.length))
@@ -156,7 +157,7 @@ export function TaskbarQuickLaunch({
 
     const handleMouseUp = (): void => {
       setDragWidth(null)
-      setIsDragging(false)
+      setDrag(null)
     }
 
     document.addEventListener('mousemove', handleMouseMove)
@@ -168,15 +169,14 @@ export function TaskbarQuickLaunch({
     }
   }, [
     icons.length,
-    isDragging,
+    drag,
     maxQuickLaunchWidth,
     iconStepWidth,
-    minVisibleCount,
     setVisibleIconCount,
   ])
 
   useEffect(() => {
-    if (isDragging) {
+    if (drag) {
       document.body.style.cursor = 'var(--cursor-ew-resize, ew-resize)'
     }
     else {
@@ -186,7 +186,7 @@ export function TaskbarQuickLaunch({
     return () => {
       document.body.style.cursor = ''
     }
-  }, [isDragging])
+  }, [drag])
 
   return (
     <div ref={ref} className={cn('contents', className)} {...props}>
@@ -221,7 +221,7 @@ export function TaskbarQuickLaunch({
       )}
 
       {/* Draggable Divider */}
-      <QuickLaunchDivider isDragging={isDragging} onMouseDown={handleStartDrag} />
+      <QuickLaunchDivider isDragging={drag !== null} onMouseDown={handleStartDrag} />
     </div>
   )
 }

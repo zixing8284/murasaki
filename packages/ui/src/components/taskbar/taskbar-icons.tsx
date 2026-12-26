@@ -1,33 +1,15 @@
 export function ExpandArrowIcon(props: React.ComponentProps<'svg'>): React.ReactElement {
   return (
     <svg
+      aria-hidden="true"
       width="6"
-      height="8"
-      viewBox="0 0 7 9"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ imageRendering: 'pixelated' }}
+      height="5"
+      viewBox="0 0 6 5"
+      fill="currentColor"
+      shapeRendering="crispEdges"
       {...props}
     >
-      {/* First arrow >> pixel style */}
-      <rect x="0" y="0" width="1" height="1" fill="currentColor" />
-      <rect x="1" y="1" width="1" height="1" fill="currentColor" />
-      <rect x="2" y="2" width="1" height="1" fill="currentColor" />
-      <rect x="3" y="3" width="1" height="1" fill="currentColor" />
-      <rect x="4" y="4" width="1" height="1" fill="currentColor" />
-      <rect x="3" y="5" width="1" height="1" fill="currentColor" />
-      <rect x="2" y="6" width="1" height="1" fill="currentColor" />
-      <rect x="1" y="7" width="1" height="1" fill="currentColor" />
-      <rect x="0" y="8" width="1" height="1" fill="currentColor" />
-      {/* Second arrow */}
-      <rect x="3" y="0" width="1" height="1" fill="currentColor" />
-      <rect x="4" y="1" width="1" height="1" fill="currentColor" />
-      <rect x="5" y="2" width="1" height="1" fill="currentColor" />
-      <rect x="6" y="3" width="1" height="1" fill="currentColor" />
-      <rect x="6" y="5" width="1" height="1" fill="currentColor" />
-      <rect x="5" y="6" width="1" height="1" fill="currentColor" />
-      <rect x="4" y="7" width="1" height="1" fill="currentColor" />
-      <rect x="3" y="8" width="1" height="1" fill="currentColor" />
+      <path d="M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM1 3h1v1H1zM0 4h1v1H0zM3 0h1v1H3zM4 1h1v1H4zM5 2h1v1H5zM4 3h1v1H4zM3 4h1v1H3z" />
     </svg>
   )
 }

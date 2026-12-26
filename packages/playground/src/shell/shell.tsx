@@ -14,8 +14,11 @@ import { useIsMobile } from '../hooks/use-is-mobile'
 import { usePinchZoomPause } from '../hooks/use-pinch-zoom-pause'
 import { SCREEN_SIZE_PRESETS, useScreenSize } from '../hooks/use-screen-size'
 import { useShaderGlass } from '../hooks/use-shader-glass'
+import { useCustomSystemColors } from '../hooks/use-system-theme'
 import { useWallpaper } from '../hooks/use-wallpaper'
 import { assetPath } from '../lib/asset-path'
+import { applyCustomSystemColorsToDocument } from '../lib/desktop-themes'
+import { useLayoutSync } from '../lib/react/use-sync'
 import { isCustomWallpaperId } from '../lib/wallpaper-storage'
 import { getWallpaperEntry } from '../lib/wallpapers'
 import { CrtOverlay } from './crt-overlay'
@@ -87,9 +90,14 @@ export function Shell(): React.ReactElement {
   const [wallpaperSettings] = useWallpaper()
   const [desktopBgColor] = useDesktopBgColor()
   const [iconLabelBgColor] = useIconLabelBgColor()
+  const [customSystemColors] = useCustomSystemColors()
   const [screenSize, setScreenSize] = useScreenSize()
   const [fillScreen] = useFillScreen()
   const effectiveFillScreen = fillScreen || isMobile
+
+  useLayoutSync(customSystemColors, (colors) => {
+    applyCustomSystemColorsToDocument(colors)
+  })
 
   const { scale: screenScale, offsetX: screenOffsetX, offsetY: screenOffsetY, containerRef: screenFitRef } = useContainScale(
     screenSize.width,

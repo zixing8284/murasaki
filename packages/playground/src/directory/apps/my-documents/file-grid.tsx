@@ -1,10 +1,13 @@
 import type { CSSProperties, ReactElement } from 'react'
 import type { VfsNode } from '../../../contexts/file-system'
+import type { DesktopIconAssets } from '../../../lib/desktop-themes'
 import type { SortKey, SortState } from './sort'
 import { useRef, useState } from 'react'
 import { IconTile } from '../../../components/icon-tile'
-import { useVfsImageSrc } from '../../../contexts/file-system'
+import { RECYCLE_BIN_PATH, useVfsImageSrc } from '../../../contexts/file-system'
+import { useDesktopIconAssets } from '../../../hooks/use-desktop-icons'
 import { assetPath } from '../../../lib/asset-path'
+import { resolveThemedVfsIcon } from '../../../lib/desktop-themes'
 import { getLargeIconPath } from '../../../lib/icons'
 import { useMountEffect } from '../../../lib/react/use-mount-effect'
 import { formatModified, formatSize } from './filesystem'
@@ -69,7 +72,19 @@ function RenameInput({ initial, onCommit, onCancel }: {
   )
 }
 
-function Thumbnail({ node }: { node: VfsNode }): ReactElement {
+function resolveNodeIconSrc(
+  node: VfsNode,
+  size: 'sm' | 'lg',
+  desktopIconAssets: DesktopIconAssets,
+  binHasItems: boolean,
+): string {
+  const baseIcon = size === 'lg'
+    ? getLargeIconPath(node.icon)
+    : node.icon
+  return resolveThemedVfsIcon(node.path, baseIcon, size, desktopIconAssets, binHasItems)
+}
+
+function Thumbnail({ node, iconSrc }: { node: VfsNode, iconSrc: string }): ReactElement {
   const imageNode = node.mimeType?.startsWith('image/')
     ? node
     : null
@@ -82,12 +97,14 @@ function Thumbnail({ node }: { node: VfsNode }): ReactElement {
     )
   }
   return (
-    <img src={assetPath(getLargeIconPath(node.icon))} alt="" draggable={false} className="pointer-events-auto size-8 shrink-0 pixelated" />
+    <img src={assetPath(iconSrc)} alt="" draggable={false} className="pointer-events-auto size-8 shrink-0 pixelated" />
   )
 }
 
 interface ItemProps {
   node: VfsNode
+  iconSrcSm: string
+  iconSrcLg: string
   selected: boolean
   cut: boolean
   renaming: boolean
@@ -97,7 +114,7 @@ interface ItemProps {
   onRenameCancel: () => void
 }
 
-function IconItem({ node, view, selected, cut, renaming, onSelect, onOpen, onRenameCommit, onRenameCancel }: ItemProps & { view: 'large' | 'small' | 'list' | 'thumbnails' }): ReactElement {
+function IconItem({ node, iconSrcSm, iconSrcLg, view, selected, cut, renaming, onSelect, onOpen, onRenameCommit, onRenameCancel }: ItemProps & { view: 'large' | 'small' | 'list' | 'thumbnails' }): ReactElement {
   const large = view === 'large'
   const thumbs = view === 'thumbnails'
   const tile = large || thumbs
@@ -121,12 +138,10 @@ function IconItem({ node, view, selected, cut, renaming, onSelect, onOpen, onRen
     >
       <IconTile
         icon={thumbs
-          ? <Thumbnail node={node} />
+          ? <Thumbnail node={node} iconSrc={iconSrcLg} />
           : (
               <img
-                src={assetPath(large
-                  ? getLargeIconPath(node.icon)
-                  : node.icon)}
+                src={assetPath(large ? iconSrcLg : iconSrcSm)}
                 alt=""
                 className={`${large ? 'size-8' : 'size-4'} shrink-0 pixelated`}
                 draggable={false}
@@ -189,7 +204,7 @@ function DetailsHeaderCell({ label: text, sortKey, sort, onSort, align = 'left' 
   )
 }
 
-function DetailsRow({ node, selected, cut, renaming, onSelect, onOpen, onRenameCommit, onRenameCancel }: ItemProps): ReactElement {
+function DetailsRow({ node, iconSrcSm, selected, cut, renaming, onSelect, onOpen, onRenameCommit, onRenameCancel }: ItemProps): ReactElement {
   return (
     <button
       type="button"
@@ -208,7 +223,7 @@ function DetailsRow({ node, selected, cut, renaming, onSelect, onOpen, onRenameC
       }}
     >
       <span className="flex min-w-0 items-center gap-1 pr-2 pl-1">
-        <img src={assetPath(node.icon)} alt="" className="size-4 shrink-0 pixelated" draggable={false} />
+        <img src={assetPath(iconSrcSm)} alt="" className="size-4 shrink-0 pixelated" draggable={false} />
         {renaming
           ? <RenameInput initial={node.name} onCommit={onRenameCommit} onCancel={onRenameCancel} />
           : (
@@ -257,6 +272,9 @@ export function FileGrid({
   onRenameCommit,
   onRenameCancel,
 }: FileGridProps): ReactElement {
+  const desktopIconAssets = useDesktopIconAssets()
+  const binHasItems = nodes.some(node => node.parentPath === RECYCLE_BIN_PATH)
+
   if (view === 'details') {
     return (
       <div className={`${active ? 'group/selection ' : ''}min-w-full`}>
@@ -270,6 +288,8 @@ export function FileGrid({
           <DetailsRow
             key={node.path}
             node={node}
+            iconSrcSm={resolveNodeIconSrc(node, 'sm', desktopIconAssets, binHasItems)}
+            iconSrcLg={resolveNodeIconSrc(node, 'lg', desktopIconAssets, binHasItems)}
             selected={selectedPath === node.path}
             cut={cutPath === node.path}
             renaming={renamePath === node.path}
@@ -298,6 +318,8 @@ export function FileGrid({
         <IconItem
           key={node.path}
           node={node}
+          iconSrcSm={resolveNodeIconSrc(node, 'sm', desktopIconAssets, binHasItems)}
+          iconSrcLg={resolveNodeIconSrc(node, 'lg', desktopIconAssets, binHasItems)}
           view={view}
           selected={selectedPath === node.path}
           cut={cutPath === node.path}

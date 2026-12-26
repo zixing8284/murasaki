@@ -1,186 +1,152 @@
-import type { CrtTuningSettings } from '../../../hooks/use-crt-tuning'
-import { Button, Checkbox, Slider } from '@murasaki-io/react98'
-import { areCrtTuningSettingsEqual } from '../../../hooks/use-crt-tuning'
+import type { ThemeId } from '@murasaki-io/react98'
+import type { DesktopIconAssets } from '../../../lib/desktop-themes'
+import type { AppearanceSelection } from './form-state'
+import {
+  GroupBox,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  themeIds,
+  themeLabels,
+} from '@murasaki-io/react98'
+import { assetPath } from '../../../lib/asset-path'
+import { getAppearanceSchemeColors } from '../../../lib/desktop-themes'
+import { ThemeWindowPreview } from '../../shared/theme-window-preview'
 import { ScrollableTabPanel } from './scrollable-tab-panel'
 
-const CRT_PRESETS = {
-  soft: {
-    label: 'Soft CRT',
-    settings: {
-      scanlineOpacity: 0.18,
-      jitterAmount: 0.08,
-      rollDuration: 24,
-      rollOpacity: 0.04,
-    },
-  },
-  arcade: {
-    label: 'Arcade CRT',
-    settings: {
-      scanlineOpacity: 0.24,
-      jitterAmount: 0.28,
-      rollDuration: 18,
-      rollOpacity: 0.08,
-    },
-  },
-  heavy: {
-    label: 'Heavy CRT',
-    settings: {
-      scanlineOpacity: 0.4,
-      jitterAmount: 1.1,
-      rollDuration: 12,
-      rollOpacity: 0.16,
-    },
-  },
-} as const
+const CUSTOM_SCHEME_VALUE = '__custom_theme__'
+
+const SORTED_SCHEME_IDS: readonly ThemeId[] = [...themeIds].sort((a, b) =>
+  themeLabels[a].localeCompare(themeLabels[b]),
+)
 
 interface AppearanceTabProps {
-  canUseMonitorFrame?: boolean
-  canToggleFillScreen?: boolean
-  currentMonitorFrame: boolean
-  onMonitorFrameChange: (value: boolean) => void
-  currentFillScreen: boolean
-  onFillScreenChange: (value: boolean) => void
-  currentCrtEnabled: boolean
-  onCrtEnabledChange: (value: boolean) => void
-  currentCrtTuning: CrtTuningSettings
-  onCrtTuningChange: (value: CrtTuningSettings) => void
+  selectedAppearance: AppearanceSelection
+  onSelectedAppearanceChange: (value: AppearanceSelection) => void
   currentGradientEnabled: boolean
-  onGradientEnabledChange: (value: boolean) => void
+  desktopIconAssets: DesktopIconAssets
 }
 
 export function AppearanceTab({
-  canUseMonitorFrame = true,
-  canToggleFillScreen = true,
-  currentMonitorFrame,
-  onMonitorFrameChange,
-  currentFillScreen,
-  onFillScreenChange,
-  currentCrtEnabled,
-  onCrtEnabledChange,
-  currentCrtTuning,
-  onCrtTuningChange,
+  selectedAppearance,
+  onSelectedAppearanceChange,
   currentGradientEnabled,
-  onGradientEnabledChange,
+  desktopIconAssets,
 }: AppearanceTabProps): React.ReactElement {
-  const crtTuningDisabled = !currentCrtEnabled
-  const disabledTextClass = crtTuningDisabled
-    ? 'text-(--gray-text) [text-shadow:1px_1px_0_var(--button-hilight)]'
-    : 'text-(--button-text)'
+  const previewColors = selectedAppearance.kind === 'custom'
+    ? selectedAppearance.colors
+    : getAppearanceSchemeColors(selectedAppearance.themeId)
+
+  const selectValue = selectedAppearance.kind === 'custom'
+    ? CUSTOM_SCHEME_VALUE
+    : selectedAppearance.themeId
+
+  const handleSchemeChange = (value: string): void => {
+    if (value === CUSTOM_SCHEME_VALUE) {
+      if (selectedAppearance.kind === 'custom')
+        return
+      return
+    }
+    onSelectedAppearanceChange({ kind: 'built-in', themeId: value as ThemeId })
+  }
 
   return (
-    <ScrollableTabPanel value="appearance" className="gap-3">
-      <Checkbox
-        checked={canUseMonitorFrame ? currentMonitorFrame : false}
-        disabled={!canUseMonitorFrame}
-        onCheckedChange={onMonitorFrameChange}
+    <ScrollableTabPanel value="appearance" className="gap-2.5 px-1 py-1">
+      <div
+        data-testid="appearance-preview-box"
+        className="relative h-44 shrink-0 overflow-hidden bg-(--background) shadow-(--shadow-border-field)"
+        style={selectedAppearance.kind === 'custom'
+          ? { backgroundColor: selectedAppearance.colors.background }
+          : undefined}
       >
-        Show CRT monitor frame
-      </Checkbox>
-      {!canUseMonitorFrame && (
-        <div className="text-[10px] text-(--gray-text)">
-          Unavailable on mobile layout.
+        <div
+          className="pointer-events-none absolute top-2 left-2 z-1 flex w-14 flex-col items-center gap-0.5 text-center leading-[1.15]"
+          style={{ color: previewColors.desktopText }}
+        >
+          <img
+            src={assetPath(desktopIconAssets.recycleBinEmpty.lg)}
+            alt=""
+            className="size-7 shrink-0 pixelated"
+            draggable={false}
+          />
+          <span>Recycle Bin</span>
         </div>
-      )}
 
-      <Checkbox
-        checked={canToggleFillScreen ? currentFillScreen : true}
-        disabled={!canToggleFillScreen}
-        onCheckedChange={onFillScreenChange}
-      >
-        Cover full screen (fill viewport)
-      </Checkbox>
-      {!canToggleFillScreen && (
-        <div className="text-[10px] text-(--gray-text)">
-          Always enabled on mobile layout.
-        </div>
-      )}
-
-      <Checkbox
-        checked={currentCrtEnabled}
-        onCheckedChange={onCrtEnabledChange}
-      >
-        Enable CRT monitor effect
-      </Checkbox>
-
-      <div className="flex flex-col gap-2 p-2">
-        <div className={disabledTextClass}>CRT tuning</div>
-
-        <div className="flex flex-wrap items-center gap-1">
-          <span className={`mr-1 ${disabledTextClass}`}>Presets:</span>
-          {Object.values(CRT_PRESETS).map((preset) => {
-            const active = areCrtTuningSettingsEqual(currentCrtTuning, preset.settings)
-            return (
-              <Button
-                key={preset.label}
-                className="min-w-20"
-                disabled={crtTuningDisabled || active}
-                onClick={() => onCrtTuningChange(preset.settings)}
-              >
-                {preset.label}
-              </Button>
+        {selectedAppearance.kind === 'custom'
+          ? (
+              <ThemeWindowPreview
+                colors={selectedAppearance.colors}
+                gradientTitlebar={currentGradientEnabled}
+                compact
+              />
             )
-          })}
-        </div>
-
-        <label className={`grid grid-cols-[7rem_1fr_auto] items-center gap-2 ${disabledTextClass}`}>
-          <span>Scanlines</span>
-          <Slider
-            disabled={crtTuningDisabled}
-            min={0}
-            max={0.6}
-            step={0.01}
-            value={currentCrtTuning.scanlineOpacity}
-            onValueChange={value => onCrtTuningChange({ ...currentCrtTuning, scanlineOpacity: value })}
-          />
-          <span className="w-8 text-right">{Math.round(currentCrtTuning.scanlineOpacity * 100)}</span>
-        </label>
-
-        <label className={`grid grid-cols-[7rem_1fr_auto] items-center gap-2 ${disabledTextClass}`}>
-          <span>Jitter</span>
-          <Slider
-            disabled={crtTuningDisabled}
-            min={0}
-            max={2}
-            step={0.02}
-            value={currentCrtTuning.jitterAmount}
-            onValueChange={value => onCrtTuningChange({ ...currentCrtTuning, jitterAmount: value })}
-          />
-          <span className="w-8 text-right">{currentCrtTuning.jitterAmount.toFixed(2)}</span>
-        </label>
-
-        <label className={`grid grid-cols-[7rem_1fr_auto] items-center gap-2 ${disabledTextClass}`}>
-          <span>Roll (sec)</span>
-          <Slider
-            disabled={crtTuningDisabled}
-            min={8}
-            max={40}
-            step={0.5}
-            value={currentCrtTuning.rollDuration}
-            onValueChange={value => onCrtTuningChange({ ...currentCrtTuning, rollDuration: value })}
-          />
-          <span className="w-8 text-right">{currentCrtTuning.rollDuration.toFixed(1)}</span>
-        </label>
-
-        <label className={`grid grid-cols-[7rem_1fr_auto] items-center gap-2 ${disabledTextClass}`}>
-          <span>Roll fade</span>
-          <Slider
-            disabled={crtTuningDisabled}
-            min={0}
-            max={0.25}
-            step={0.01}
-            value={currentCrtTuning.rollOpacity}
-            onValueChange={value => onCrtTuningChange({ ...currentCrtTuning, rollOpacity: value })}
-          />
-          <span className="w-8 text-right">{Math.round(currentCrtTuning.rollOpacity * 100)}</span>
-        </label>
+          : (
+              <ThemeWindowPreview
+                themeId={selectedAppearance.themeId}
+                gradientTitlebar={currentGradientEnabled}
+                compact
+              />
+            )}
       </div>
 
-      <Checkbox
-        checked={currentGradientEnabled}
-        onCheckedChange={onGradientEnabledChange}
-      >
-        Use gradient title bars
-      </Checkbox>
+      <GroupBox label="Appearance" className="px-2.5 pb-2.5 pt-2.5">
+        <div className="flex items-center gap-2">
+          <label htmlFor="appearance-scheme-select" className="shrink-0 text-(--button-text)">
+            <u>S</u>
+            cheme:
+          </label>
+          <Select
+            name="appearance-scheme"
+            value={selectValue}
+            onValueChange={handleSchemeChange}
+          >
+            <SelectTrigger id="appearance-scheme-select" className="min-w-0 flex-1">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {selectedAppearance.kind === 'custom' && (
+                <SelectItem value={CUSTOM_SCHEME_VALUE}>
+                  {`Custom (${selectedAppearance.label})`}
+                </SelectItem>
+              )}
+              {SORTED_SCHEME_IDS.map(id => (
+                <SelectItem key={id} value={id}>
+                  {themeLabels[id]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap items-center gap-3 text-(--button-text)">
+          <div className="flex items-center gap-1">
+            <span>Desktop:</span>
+            <span
+              aria-label="Desktop color swatch"
+              className="inline-block h-3.5 w-6 border border-(--window-frame)"
+              style={{ backgroundColor: previewColors.background }}
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            <span>Active Title:</span>
+            <span
+              aria-label="Active title color swatch"
+              className="inline-block h-3.5 w-6 border border-(--window-frame)"
+              style={{ backgroundColor: previewColors.activeTitle }}
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            <span>Button:</span>
+            <span
+              aria-label="Button color swatch"
+              className="inline-block h-3.5 w-6 border border-(--window-frame)"
+              style={{ backgroundColor: previewColors.buttonFace }}
+            />
+          </div>
+        </div>
+      </GroupBox>
     </ScrollableTabPanel>
   )
 }

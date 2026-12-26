@@ -102,6 +102,23 @@ const directory = {
     defaultPosition: { top: '8%', left: '22%' },
     window: { disableMaximize: true, disableResize: true, contentClassName: 'p-2' },
   },
+  desktopthemes: {
+    name: 'Desktop Themes',
+    ...lazyApp(() =>
+      import('../../directory/system/desktop-themes/desktop-themes').then(m => ({ default: m.DesktopThemes })),
+    ),
+    defaultTitle: 'Desktop Themes',
+    icon: ICON.themes,
+    singleton: true,
+    startMenu: { folder: 'settings', order: 15, label: 'Desktop Themes' },
+    defaultSize: { width: 568, height: 444 },
+    defaultPosition: { top: '4%', left: '10%' },
+    window: {
+      disableMaximize: true,
+      disableResize: true,
+      contentClassName: 'p-0',
+    },
+  },
   mouseproperties: {
     name: 'Mouse Properties',
     ...lazyApp(() =>
@@ -333,6 +350,7 @@ export const APP_ID = {
   COMMUNITY: 'community',
   DISPLAY_PROPERTIES: 'displayproperties',
   SETTINGS: 'settings',
+  DESKTOP_THEMES: 'desktopthemes',
   MOUSE_PROPERTIES: 'mouseproperties',
   JSPaintApp: 'jspaint',
   THEME_DESIGNER: 'themedesigner',

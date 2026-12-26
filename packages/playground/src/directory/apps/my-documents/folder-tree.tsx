@@ -1,10 +1,12 @@
 import type { ReactElement } from 'react'
 import type { VfsNode } from '../../../contexts/file-system'
+import type { DesktopIconAssets } from '../../../lib/desktop-themes'
 import { TreeView, TreeViewItem } from '@murasaki-io/react98'
 import { useState } from 'react'
 import { fromSegments, isAncestorOrSelf, RECYCLE_BIN_PATH, ROOT_PATH, toSegments } from '../../../contexts/file-system'
+import { useDesktopIconAssets } from '../../../hooks/use-desktop-icons'
 import { assetPath } from '../../../lib/asset-path'
-import { ICON } from '../../../lib/icons'
+import { resolveThemedVfsIcon } from '../../../lib/desktop-themes'
 import { FS_ICONS } from './filesystem'
 
 function TreeIcon({ src }: { src: string }): ReactElement {
@@ -24,22 +26,22 @@ interface FolderTreeNodeProps {
   childrenByParent: Map<string, VfsNode[]>
   currentPath: string
   binHasItems: boolean
+  desktopIconAssets: DesktopIconAssets
   expandedPaths: Set<string>
   onToggle: (path: string, expanded: boolean) => void
   onNavigate: (path: string) => void
   root?: boolean
 }
 
-function FolderTreeNode({ node, childrenByParent, currentPath, binHasItems, expandedPaths, onToggle, onNavigate, root = false }: FolderTreeNodeProps): ReactElement {
+function FolderTreeNode({ node, childrenByParent, currentPath, binHasItems, desktopIconAssets, expandedPaths, onToggle, onNavigate, root = false }: FolderTreeNodeProps): ReactElement {
   const subFolders = childrenByParent.get(node.path) ?? []
   const selected = node.path === currentPath
   const expanded = expandedPaths.has(node.path)
 
-  const iconSrc = node.path === RECYCLE_BIN_PATH
-    ? (binHasItems ? ICON.recycleBinFull.sm : ICON.recycleBin.sm)
-    : node.icon === FS_ICONS.folder && (root || expanded || selected)
-      ? FS_ICONS.folderOpen
-      : node.icon
+  const baseIcon = node.icon === FS_ICONS.folder && (root || expanded || selected)
+    ? FS_ICONS.folderOpen
+    : node.icon
+  const iconSrc = resolveThemedVfsIcon(node.path, baseIcon, 'sm', desktopIconAssets, binHasItems)
   const icon = <TreeIcon src={iconSrc} />
 
   const childNodes = subFolders.map(child => (
@@ -49,6 +51,7 @@ function FolderTreeNode({ node, childrenByParent, currentPath, binHasItems, expa
       childrenByParent={childrenByParent}
       currentPath={currentPath}
       binHasItems={binHasItems}
+      desktopIconAssets={desktopIconAssets}
       expandedPaths={expandedPaths}
       onToggle={onToggle}
       onNavigate={onNavigate}
@@ -90,6 +93,7 @@ interface FolderTreeProps {
 export function FolderTree({ nodes, currentPath, onNavigate }: FolderTreeProps): ReactElement | null {
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set(ancestorPaths(currentPath)))
   const [revealedFor, setRevealedFor] = useState(currentPath)
+  const desktopIconAssets = useDesktopIconAssets()
   if (revealedFor !== currentPath) {
     setRevealedFor(currentPath)
     setExpandedPaths((prev) => {
@@ -144,6 +148,7 @@ export function FolderTree({ nodes, currentPath, onNavigate }: FolderTreeProps):
         childrenByParent={childrenByParent}
         currentPath={currentPath}
         binHasItems={binHasItems}
+        desktopIconAssets={desktopIconAssets}
         expandedPaths={expandedPaths}
         onToggle={handleToggle}
         onNavigate={onNavigate}

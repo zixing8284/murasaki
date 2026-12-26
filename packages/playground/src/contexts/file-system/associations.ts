@@ -62,6 +62,7 @@ const TEXT_KINDS: Record<string, string> = {
   log: 'Text Document',
   md: 'Markdown Document',
   sys: 'System File',
+  theme: 'Desktop Theme',
   ts: 'TypeScript File',
   txt: 'Text Document',
   xml: 'XML Document',

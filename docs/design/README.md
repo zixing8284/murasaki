@@ -21,6 +21,7 @@ known implementation gaps. These project rules do not imply that every Windows
 | --- | --- |
 | Icon tiles (desktop + Explorer content pane) | [icons.md](icons.md) |
 | Form fields, `Select`, address bar | [fields-and-inputs.md](fields-and-inputs.md) |
+| Desktop Themes and Display Properties | [desktop-themes-and-display.md](desktop-themes-and-display.md) |
 | Secondary windows and property sheets | [windows-and-dialogs.md](windows-and-dialogs.md), [ADR 0014](../adr/0014-window-fit-and-dialog-command-bar.md), [ADR 0015](../adr/0015-modal-child-windows.md) |
 | Window chrome (menu bar, status bar, resize grip) | [ADR 0012](../adr/0012-window-chrome-metrics.md) |
 | Menus and selection | [menus-and-selection.md](menus-and-selection.md), [ADR 0012](../adr/0012-window-chrome-metrics.md) |

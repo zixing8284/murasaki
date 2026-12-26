@@ -3,8 +3,8 @@ import { useDesktopFiles } from '../../contexts/desktop-files/hooks'
 import { RECYCLE_BIN_PATH, useFolderChildren } from '../../contexts/file-system'
 import { APP_ID, getDesktopApps, preloadApp } from '../../contexts/process/directory'
 import { useProcessActions } from '../../contexts/process/hooks'
+import { useDesktopIconAssets } from '../../hooks/use-desktop-icons'
 import { assetPath } from '../../lib/asset-path'
-import { ICON } from '../../lib/icons'
 import { DESKTOP_MEDIA_ICON as DESKTOP_MEDIA_ICON_PATH } from '../../lib/playground-assets'
 import { AppIcon } from '../app-icon'
 
@@ -22,6 +22,7 @@ export function useDesktopIconEntries(): IconEntry[] {
   const { open } = useProcessActions()
   const { items, requestOpenInMediaPlayer } = useDesktopFiles()
   const { children: recycleBinChildren } = useFolderChildren(RECYCLE_BIN_PATH)
+  const desktopIconAssets = useDesktopIconAssets()
 
   const apps: IconEntry[] = getDesktopApps().map(app => ({
     id: `app:${app.appId}`,
@@ -47,8 +48,8 @@ export function useDesktopIconEntries(): IconEntry[] {
     icon: (
       <img
         src={assetPath(recycleBinChildren.length > 0
-          ? ICON.recycleBinFull.lg
-          : ICON.recycleBin.lg)}
+          ? desktopIconAssets.recycleBinFull.lg
+          : desktopIconAssets.recycleBinEmpty.lg)}
         alt=""
         className="size-8 pixelated shrink-0"
         draggable={false}

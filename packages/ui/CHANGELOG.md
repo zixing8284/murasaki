@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.2
+
+### Patch Changes
+
+- 7a49a12: Render the Quick Launch overflow chevron on a crisp pixel grid.
+- 7a49a12: Fix Quick Launch divider dragging and allow hiding all icons.
+
 ## 0.11.1
 
 ### Patch Changes

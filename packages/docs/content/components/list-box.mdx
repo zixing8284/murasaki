@@ -1,0 +1,79 @@
+import { ListBoxBasicDemo } from './list-box/list-box-basic'
+import { ListBoxControlledDemo } from './list-box/list-box-controlled'
+
+# ListBox
+
+`ListBox` is the Windows 98 list box: a sunken white list in which one row is filled with the highlight color and the focused row carries a dotted focus rectangle. Compose it from `ListBoxItem` rows. It is a standalone list, not the popup inside [`Select`](/components/select) — use it when the list is always visible, as in the Windows 98 Welcome screen and many Control Panel dialogs.
+
+## Composition
+
+Use the following composition to build a ListBox:
+
+```
+ListBox
+└── ListBoxItem
+```
+
+## Props
+
+### `ListBox`
+
+The root. Owns selection, keyboard navigation and the themed scrollbar.
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `value` | `string` | - | Selected value (controlled). |
+| `defaultValue` | `string` | - | Initial selected value (uncontrolled). |
+| `onValueChange` | `(value: string) => void` | - | Called with the next value when the selection changes. |
+| `onActivate` | `(value: string) => void` | - | Called when a row is activated by double click or Enter. Activation is separate from selection. |
+| `selectionMode` | `'single' \| 'none'` | `'single'` | `'none'` keeps the list a plain command list: rows take focus but never report a selection. |
+| `disabled` | `boolean` | `false` | Disables every row and stops selection. |
+| `onEmptyAreaClick` | `() => void` | - | Called when the blank area below the rows is clicked. By default that clears an uncontrolled selection. |
+| `ariaLabel` | `string` | - | Accessible name, applied to the `role="listbox"` element. |
+| `ariaLabelledBy` | `string` | - | Id of the element that labels the list, applied to the `role="listbox"` element. |
+| `className` | `string` | - | Adds classes to the sunken frame. Set a height here; the rows scroll inside it. |
+
+### `ListBoxItem`
+
+One row. Renders `role="option"` and accepts native `li` props.
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `value` | `string` | - | The value reported through `onValueChange` and `onActivate`. |
+| `disabled` | `boolean` | `false` | Disables the row. Arrow keys skip it and it cannot be selected. |
+| `selected` | `boolean` | - | Overrides the selected state derived from the root `value`. |
+| `className` | `string` | - | Adds classes to the row. |
+
+## Examples
+
+<ComponentExample name="list-box-basic" title="Basic list box">
+  <ListBoxBasicDemo />
+</ComponentExample>
+
+<ComponentExample name="list-box-controlled" title="Controlled, with activation and a disabled row">
+  <ListBoxControlledDemo />
+</ComponentExample>
+
+## Selection and activation
+
+Clicking a row selects it. Double-clicking a row, or pressing `Enter` on the focused row, activates it. Keeping the two apart matches the Windows 98 list box, where a single click only moves the highlight and the default action runs on double click or `Enter`. With `selectionMode="none"` the list reports activation only, which suits a list of commands.
+
+## ARIA
+
+The list renders `role="listbox"` and each row renders `role="option"` with `aria-selected`; disabled rows and a disabled list expose `aria-disabled`. `ariaLabel` and `ariaLabelledBy` are applied to the `role="listbox"` element rather than the surrounding frame, so the list has an accessible name. The list is a single tab stop: exactly one enabled row is tabbable, and the arrow keys move within the list.
+
+## Keyboard
+
+| Key | Behavior |
+|-----|----------|
+| `ArrowDown` | Moves to the next enabled row and selects it in `'single'` mode. Stops at the last row. |
+| `ArrowUp` | Moves to the previous enabled row and selects it in `'single'` mode. Stops at the first row. |
+| `Home` / `End` | Jumps to the first or last enabled row. |
+| Printable characters | Moves focus to the next enabled row whose text starts with the typed buffer. |
+| `Space` | Selects the focused row in `'single'` mode. |
+| `Enter` | Activates the focused row through `onActivate`. |
+| `Tab` | Leaves the list as a single tab stop. |
+
+## SSR
+
+ListBox is a client component through the package root. Server markup stays stable when `value` or `defaultValue` and the row list are stable between server and client. The custom scrollbar is attached after mount, so it never appears in server markup.

@@ -10,6 +10,7 @@ export default {
   'group-box': 'GroupBox',
   'label': 'Label',
   'layer-provider': 'LayerProvider',
+  'list-box': 'ListBox',
   'menu': 'Menu',
   'number-box': 'NumberBox',
   'option-button': 'OptionButton',

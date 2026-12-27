@@ -17,17 +17,22 @@ const directory = {
   welcome: {
     name: 'Welcome!',
     ...lazyApp(() =>
-      import('../../directory/apps/welcome').then(m => ({ default: m.Welcome })),
+      import('../../directory/apps/welcome/welcome').then(m => ({ default: m.Welcome })),
     ),
-    defaultTitle: 'Welcome!',
+    defaultTitle: 'Welcome to Murasaki',
     icon: ICON.murasaki,
     singleton: true,
     showOnDesktop: true,
     startMenu: { folder: 'programs', order: 20 },
     quickLaunch: { order: 30, alt: 'Welcome' },
-    defaultSize: { width: 520, height: 420 },
+    defaultSize: { width: 560, height: 404 },
     defaultPosition: { top: '10%', left: '10%' },
-    window: { contentClassName: 'p-0' },
+    window: {
+      disableMaximize: true,
+      disableMinimize: true,
+      disableResize: true,
+      contentClassName: 'p-0',
+    },
   },
   docs: {
     name: 'Murasaki UI Library Docs',

@@ -66,6 +66,11 @@ export type { LabelProps } from './components/label/label'
 export { LayerProvider } from './components/layer/layer-provider'
 export type { LayerProviderProps } from './components/layer/layer-provider'
 
+// ListBox
+export { ListBox, ListBoxItem } from './components/list-box/list-box'
+export type { ListBoxItemProps, ListBoxProps } from './components/list-box/list-box'
+export type { ListBoxSelectionMode } from './components/list-box/list-box-context'
+
 // Menu
 export {
   Menu,

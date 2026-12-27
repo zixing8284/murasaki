@@ -42,6 +42,7 @@ The root. Owns selection state and provides context to the parts. Renders no vis
 | `disabled` | `boolean` | `false` | Disables the trigger and prevents opening. |
 | `name` | `string` | - | Name for the hidden form input. Omit for UI-only selects. |
 | `required` | `boolean` | - | Adds `required` to the hidden form input when `name` is set. This does not enable native required-field validation. |
+| `closeOnSelect` | `boolean` | `true` | Set to `false` to keep the popup open after an option is chosen, for list-style pickers that stay open while the user moves through options. |
 
 ### `SelectTrigger`
 
@@ -64,6 +65,8 @@ The portalled popup listbox. Handles positioning, keyboard navigation, typeahead
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `maxHeight` | `number \| string` | - | Upper bound for the listbox height before it scrolls. |
+| `anchorWidth` | `'trigger' \| 'content'` | `'trigger'` | `'content'` lets the popup size itself, at least as wide as the trigger. Use it when the popup is wider than a narrow trigger, e.g. a list-style picker. |
+| `boundaryRef` | `RefObject<Element \| null>` | - | Element whose bounds the popup must stay inside. Defaults to the viewport, which lets a popup open past the edge of a scaled desktop. |
 
 ### `SelectItem`
 

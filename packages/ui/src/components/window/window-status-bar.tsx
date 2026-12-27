@@ -15,7 +15,6 @@ const statusBarVariants = cva([
 ])
 
 const statusBarFieldVariants = cva([
-  'shadow-(--shadow-status-field)',
   'py-0.5',
   'px-1.5',
 ], {
@@ -24,9 +23,19 @@ const statusBarFieldVariants = cva([
       true: 'grow',
       false: 'grow-0',
     },
+    /**
+     * `etched` (default) draws the sunken `BDR_SUNKENOUTER` edge used by status
+     * bar panels. `none` drops it for a plain text strip, as the Windows 98
+     * Welcome screen uses for its "show this screen" line.
+     */
+    inset: {
+      etched: 'shadow-(--shadow-status-field)',
+      none: 'shadow-none',
+    },
   },
   defaultVariants: {
     grow: true,
+    inset: 'etched',
   },
 })
 
@@ -52,10 +61,11 @@ export function WindowStatusBarField({
   children,
   className,
   grow,
+  inset,
   ...props
 }: WindowStatusBarFieldProps): React.ReactElement {
   return (
-    <div className={cn(statusBarFieldVariants({ grow }), className)} {...props}>
+    <div className={cn(statusBarFieldVariants({ grow, inset }), className)} {...props}>
       {children}
     </div>
   )

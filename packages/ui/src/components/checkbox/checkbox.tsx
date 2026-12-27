@@ -67,11 +67,18 @@ export interface CheckboxProps
   VariantProps<typeof checkboxVariants> {
   /** Callback fired with the next checked state. */
   onCheckedChange?: (checked: boolean) => void
+  /**
+   * Classes for the label element. `className` styles the (visually hidden)
+   * input, so use this to adjust the visible row, e.g. to drop the leading
+   * margin or let a long label wrap.
+   */
+  labelClassName?: string
 }
 
 export function Checkbox({
   children,
   className,
+  labelClassName,
   checked,
   defaultChecked,
   disabled,
@@ -109,7 +116,7 @@ export function Checkbox({
         {...props}
         onChange={handleCheckedChange}
       />
-      <CheckboxLabel htmlFor={inputId}>{children}</CheckboxLabel>
+      <CheckboxLabel className={labelClassName} htmlFor={inputId}>{children}</CheckboxLabel>
     </>
   )
 }

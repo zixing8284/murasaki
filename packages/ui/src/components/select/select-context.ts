@@ -18,7 +18,10 @@ export interface SelectContextValue {
   open: boolean
   /** Whether the whole control is disabled. */
   disabled: boolean
-  /** Commit a selection: updates value, closes the popup, restores focus. */
+  /**
+   * Commit a selection: updates value and reports it. Closes the popup and
+   * restores focus to the trigger only when `closeOnSelect` is enabled.
+   */
   onItemSelect: (value: string, label: string) => void
   /** Open or close the listbox popup. */
   setOpen: (open: boolean) => void

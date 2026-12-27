@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -22,6 +23,36 @@ const scrollOptions = Array.from({ length: 12 }, (_, index) => ({
   value: `item-${index + 1}`,
   label: `Item ${index + 1}`,
 }))
+
+function BoundarySelect(): React.ReactElement {
+  const boundaryRef = useRef<HTMLDivElement>(null)
+
+  return (
+    <div
+      ref={boundaryRef}
+      data-testid="select-boundary"
+      style={{
+        position: 'fixed',
+        left: 0,
+        top: 0,
+        width: 200,
+        height: 120,
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <Select defaultValue="a">
+          <SelectTrigger className="w-16">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent boundaryRef={boundaryRef} maxHeight={200} anchorWidth="content">
+            <SelectItem value="a">Alpha</SelectItem>
+            <SelectItem value="b">Bravo with a considerably wider label that exceeds the boundary</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  )
+}
 
 interface HelperProps {
   root?: Partial<React.ComponentProps<typeof Select>>
@@ -395,5 +426,67 @@ describe('select', () => {
     const label = screen.container.querySelector('label')
     const trigger = screen.getByRole('combobox')
     expect(label!.htmlFor).toBe(trigger.element().id)
+  })
+  // === List-style picker options ===
+
+  it('keeps the listbox open after selection when closeOnSelect is false', async () => {
+    const handleChange = vi.fn()
+    const screen = await renderSelect({
+      root: { defaultValue: 'apple', closeOnSelect: false, onValueChange: handleChange },
+    })
+    const trigger = screen.getByRole('combobox')
+    await trigger.click()
+
+    await screen.getByRole('option', { name: 'Banana' }).click()
+
+    expect(handleChange).toHaveBeenCalledWith('banana')
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+    await expect.element(screen.getByRole('listbox')).toBeInTheDocument()
+  })
+
+  it('still closes the listbox on Escape when closeOnSelect is false', async () => {
+    const screen = await renderSelect({
+      root: { defaultValue: 'apple', closeOnSelect: false },
+    })
+    const trigger = screen.getByRole('combobox')
+    await trigger.click()
+    await screen.getByRole('option', { name: 'Cherry' }).click()
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'true')
+
+    await userEvent.keyboard('{Escape}')
+    await expect.element(trigger).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('sizes the popup to its content when anchorWidth is "content"', async () => {
+    const screen = await renderSelect({
+      trigger: { className: 'w-24' },
+      content: { anchorWidth: 'content' },
+      options: [
+        { value: 'a', label: 'A considerably longer option label' },
+        { value: 'b', label: 'B' },
+      ],
+    })
+    await screen.getByRole('combobox').click()
+
+    await vi.waitFor(() => {
+      const listbox = document.querySelector('[role="listbox"]') as HTMLElement
+      const layer = listbox.parentElement as HTMLElement
+      const trigger = screen.getByRole('combobox').element() as HTMLElement
+      expect(layer.getBoundingClientRect().width).toBeGreaterThan(trigger.getBoundingClientRect().width)
+    })
+  })
+
+  it('keeps the popup inside a provided boundary element', async () => {
+    const screen = await render(<BoundarySelect />)
+    await screen.getByRole('combobox').click()
+
+    await vi.waitFor(() => {
+      const listbox = document.querySelector('[role="listbox"]') as HTMLElement
+      const layer = listbox.parentElement as HTMLElement
+      const boundary = screen.getByTestId('select-boundary').element()
+      const boundaryRect = boundary.getBoundingClientRect()
+      expect(layer.getBoundingClientRect().left).toBeGreaterThanOrEqual(boundaryRect.left - 0.5)
+      expect(layer.getBoundingClientRect().right).toBeLessThanOrEqual(boundaryRect.right + 0.5)
+    })
   })
 })

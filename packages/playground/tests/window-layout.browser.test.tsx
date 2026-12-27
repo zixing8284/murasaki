@@ -1,8 +1,9 @@
 import { ScrollArea, WindowStatusBar, WindowStatusBarField } from '@murasaki-io/react98'
 import { describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { userEvent } from 'vitest/browser'
 import { EntertainmentCenter } from '../src/directory/apps/entertainment/entertainment-center'
-import { Welcome } from '../src/directory/apps/welcome'
+import { Welcome } from '../src/directory/apps/welcome/welcome'
 import { ShellInputProvider } from '../src/shell/input/shell-input'
 import { BaseWindow } from '../src/shell/window/base-window'
 import { RndWindow } from '../src/shell/window/rnd-window'
@@ -23,6 +24,7 @@ vi.mock('../src/contexts/process/hooks', () => ({
     close: vi.fn(),
     minimize: vi.fn(),
     toggleMaximize: vi.fn(),
+    open: vi.fn(),
   }),
   useProcesses: () => ({
     processes: {
@@ -44,19 +46,79 @@ function frame(): HTMLElement {
 }
 
 describe('window layout', () => {
-  it('keeps Welcome content padding inside the scrollbar', async () => {
+  it('fits the Welcome screen in a fixed frame with the status strip flush to the bottom', async () => {
     await render(
-      <BaseWindow windowId="test" defaultSize={{ width: 320, height: 240 }}>
+      <BaseWindow windowId="test" disableResize defaultSize={{ width: 508, height: 388 }}>
         <Welcome windowId="test" />
       </BaseWindow>,
     )
     const root = frame()
-    await expect.poll(() => root.querySelector('[data-murasaki-vbar]')).not.toBeNull()
-    const bar = root.querySelector<HTMLElement>('[data-murasaki-vbar]')!
-    const content = root.querySelector<HTMLElement>('.p-4')!
-    const area = bar.parentElement!.parentElement!
-    expect(area.getBoundingClientRect().right - bar.getBoundingClientRect().right).toBe(0)
-    expect(getComputedStyle(content).paddingLeft).toBe('16px')
+    const listBox = root.querySelector<HTMLElement>('[role="listbox"]')!
+    expect(listBox).not.toBeNull()
+
+    const rootRect = root.getBoundingClientRect()
+    const status = root.querySelector<HTMLElement>('[data-window-status-bar]')!
+    const statusRect = status.getBoundingClientRect()
+    expect(statusRect.bottom).toBeLessThanOrEqual(rootRect.bottom + 0.5)
+    expect(statusRect.left).toBeGreaterThanOrEqual(rootRect.left)
+    expect(statusRect.right).toBeLessThanOrEqual(rootRect.right + 0.5)
+    expect(root.querySelector('[data-resize-handle]')).toBeNull()
+    expect(root.querySelector('[role="menubar"]')).toBeNull()
+  })
+
+  it('keeps the Welcome list rows inside their sunken box', async () => {
+    await render(
+      <BaseWindow windowId="test" disableResize defaultSize={{ width: 508, height: 388 }}>
+        <Welcome windowId="test" />
+      </BaseWindow>,
+    )
+    const root = frame()
+    const listBox = root.querySelector<HTMLElement>('[role="listbox"]')!
+    const sunken = listBox.parentElement!.parentElement!
+    const listRect = listBox.getBoundingClientRect()
+    const sunkenRect = sunken.getBoundingClientRect()
+
+    expect(listRect.left).toBeGreaterThan(sunkenRect.left)
+    expect(listRect.right).toBeLessThanOrEqual(sunkenRect.right)
+    expect(listRect.top).toBeGreaterThanOrEqual(sunkenRect.top)
+    expect(listRect.bottom).toBeLessThanOrEqual(sunkenRect.bottom)
+
+    const rows = Array.from(listBox.querySelectorAll<HTMLElement>('[role="option"]'))
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      const rowRect = row.getBoundingClientRect()
+      expect(rowRect.left).toBeGreaterThanOrEqual(sunkenRect.left)
+      expect(rowRect.right).toBeLessThanOrEqual(sunkenRect.right)
+    }
+  })
+
+  it('shows the list scrollbar inside the sunken box when the Welcome list overflows', async () => {
+    const screen = await render(
+      <BaseWindow windowId="test" disableResize defaultSize={{ width: 508, height: 200 }}>
+        <Welcome windowId="test" />
+      </BaseWindow>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Try the Programs' }))
+    const root = frame()
+    const listBox = root.querySelector<HTMLElement>('[role="listbox"]')!
+    const sunken = listBox.parentElement!.parentElement!
+
+    await expect.poll(() => sunken.querySelector<HTMLElement>('[data-murasaki-vbar]')).not.toBeNull()
+    const bar = sunken.querySelector<HTMLElement>('[data-murasaki-vbar]')!
+    await expect.poll(() => getComputedStyle(bar).display).toBe('block')
+
+    const sunkenRect = sunken.getBoundingClientRect()
+    const barRect = bar.getBoundingClientRect()
+    expect(barRect.right).toBeLessThanOrEqual(sunkenRect.right + 0.5)
+    expect(barRect.left).toBeGreaterThanOrEqual(sunkenRect.left)
+    expect(barRect.top).toBeGreaterThanOrEqual(sunkenRect.top)
+    expect(barRect.bottom).toBeLessThanOrEqual(sunkenRect.bottom + 0.5)
+
+    await screen.rerender(
+      <BaseWindow windowId="test" disableResize defaultSize={{ width: 508, height: 388 }}>
+        <Welcome windowId="test" />
+      </BaseWindow>,
+    )
   })
 
   it('reserves the resize corner without hiding scrollbar buttons, and releases it on maximize', async () => {

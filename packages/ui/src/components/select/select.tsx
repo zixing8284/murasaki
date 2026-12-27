@@ -197,6 +197,13 @@ export interface SelectProps {
   name?: string
   /** Marks the hidden form input as required. */
   required?: boolean
+  /**
+   * Whether choosing an option closes the popup. Defaults to `true`. Set to
+   * `false` for a list-style picker whose popup stays open while the user moves
+   * through options with the pointer or arrow keys; the trigger keeps focus
+   * until the user dismisses the popup.
+   */
+  closeOnSelect?: boolean
   /** Compound children: `SelectTrigger` and `SelectContent`. */
   children?: React.ReactNode
 }
@@ -236,6 +243,7 @@ export function Select({
   disabled = false,
   name,
   required,
+  closeOnSelect = true,
   children,
 }: SelectProps): React.ReactElement {
   const generatedId = useId()
@@ -283,7 +291,8 @@ export function Select({
       setInternalValue(nextValue)
     setSelectedLabelState({ value: nextValue, label })
     onValueChange?.(nextValue)
-    setOpen(false)
+    if (closeOnSelect)
+      setOpen(false)
   }
 
   const context = {
@@ -436,6 +445,17 @@ export interface SelectContentProps extends Omit<React.ComponentProps<'ul'>, 'ch
   children?: React.ReactNode
   /** Upper bound for the listbox height before it scrolls. */
   maxHeight?: number | string
+  /**
+   * Sizes the popup to its trigger (`'trigger'`, default) or lets the content
+   * decide, bounded below by the trigger width (`'content'`). Use `'content'`
+   * when the popup is wider than a narrow trigger, e.g. a list-style picker.
+   */
+  anchorWidth?: 'trigger' | 'content'
+  /**
+   * Element whose bounds the popup must stay inside. When omitted the viewport
+   * is used, which lets a popup open past the edge of a scaled desktop.
+   */
+  boundaryRef?: React.RefObject<Element | null>
   /** Called before Escape dismissal; call `event.preventDefault()` to cancel. */
   onEscapeKeyDown?: (event: KeyboardEvent) => void
   /** Called before outside-pointer dismissal; call `event.preventDefault()` to cancel. */
@@ -451,6 +471,8 @@ export function SelectContent({
   children,
   className,
   maxHeight,
+  anchorWidth = 'trigger',
+  boundaryRef,
   onEscapeKeyDown,
   onPointerDownOutside,
   ...props
@@ -521,6 +543,7 @@ export function SelectContent({
     side: 'bottom',
     align: 'start',
     gap: 0,
+    boundaryRef,
   })
 
   // Outside pointerdown and Escape close the popup via the shared primitive.
@@ -557,6 +580,7 @@ export function SelectContent({
   // The trigger is a rendered sibling by the time the popup opens, so reading
   // its width here keeps the popup aligned without a measurement round-trip.
   const triggerWidth = triggerRef.current?.offsetWidth
+  const fitsTrigger = anchorWidth === 'trigger'
 
   const detected = position?.availableHeight
   const listboxStyle = (() => {
@@ -573,6 +597,14 @@ export function SelectContent({
     return { maxHeight: capped }
   })()
 
+  // A content-sized popup may grow wider than its trigger, so cap it to the
+  // room the layer reported on its resolved side. It then scrolls inside the
+  // viewport or a scaled desktop instead of overflowing past the right edge.
+  const roomToRight = position?.availableWidth ?? 0
+  const popupMaxWidth = !fitsTrigger && ready && roomToRight > 0
+    ? Math.max(roomToRight, triggerWidth ?? 0)
+    : undefined
+
   return (
     <LayerPortal>
       <div
@@ -586,7 +618,13 @@ export function SelectContent({
             ? position.y
             : -9999,
           opacity: ready ? undefined : 0,
-          width: triggerWidth,
+          width: fitsTrigger
+            ? triggerWidth
+            : undefined,
+          minWidth: fitsTrigger
+            ? undefined
+            : triggerWidth,
+          maxWidth: popupMaxWidth,
         }}
       >
         <ul

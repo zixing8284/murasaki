@@ -204,6 +204,38 @@ describe('welcome screen', () => {
     clearPreference()
   })
 
+  it.each([
+    { width: 508, height: 388 },
+    { width: 508, height: 240 },
+  ])('keeps the startup checkbox and status strip stationary across topics at $width x $height', async (size) => {
+    clearPreference()
+    const screen = await renderWelcome(size)
+    const label = screen.getByText('Show at startup').element()
+    const status = document.querySelector<HTMLElement>('[data-window-status-bar]')!
+    const bounds = (element: HTMLElement) => {
+      const { x, y, width, height } = element.getBoundingClientRect()
+      return { x, y, width, height }
+    }
+    const initialLabel = bounds(label)
+    const initialStatus = bounds(status)
+
+    for (const topic of [
+      'Make It Yours',
+      'Try the Programs',
+      'About Murasaki',
+      'Acknowledgments',
+      'Get Started',
+    ]) {
+      await userEvent.click(screen.getByRole('button', { name: topic }))
+      expect(bounds(label)).toEqual(initialLabel)
+      expect(bounds(status)).toEqual(initialStatus)
+      if (topic === 'About Murasaki')
+        await expect.element(screen.getByRole('button', { name: 'Run' })).not.toBeInTheDocument()
+      else
+        await expect.element(screen.getByRole('button', { name: 'Run' })).toBeVisible()
+    }
+  })
+
   it('closes from the standard window chrome', async () => {
     clearPreference()
     processActions.close.mockClear()

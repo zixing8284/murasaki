@@ -193,21 +193,21 @@ export function Welcome(_props: ProcessComponentProps): ReactElement {
             Show at startup
           </Checkbox>
         </div>
-        {topicId !== 'about' && (
-          <Button
-            onClick={handleRun}
-            disabled={!selectedItem}
-            className="shrink-0"
-          >
-            <u>R</u>
-            un
-          </Button>
-        )}
+        <Button
+          onClick={handleRun}
+          disabled={!selectedItem}
+          className={topicId === 'about'
+            ? 'invisible shrink-0'
+            : 'shrink-0'}
+        >
+          <u>R</u>
+          un
+        </Button>
       </div>
 
       <WindowStatusBar>
         <WindowStatusBarField inset="none" className="truncate">
-          {statusText}
+          <span className="block min-h-lh">{statusText}</span>
         </WindowStatusBarField>
       </WindowStatusBar>
     </div>

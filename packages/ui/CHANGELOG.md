@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.1
+
+### Patch Changes
+
+- 5af13ee: Make scrollbar tracks and active buttons use theme-aware pixel checkerboards.
+
 ## 0.12.0
 
 ### Minor Changes

@@ -5,6 +5,9 @@ can differ.
 
 ## Scroll bars
 
+- Scrollbar tracks and selected taskbar buttons share a pixelated 2×2 checker
+  using `--button-face` and `--button-hilight`, following win98-web's
+  theme-aware approximation. This is not a verified Windows 98 pixel specification.
 - Scrolling changes the visible part of content, normally without changing its
   selection or keyboard focus. Keep the viewport, selection, and focus as
   separate state.

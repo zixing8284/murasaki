@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
-import { FieldPanel, ScrollArea, ScrollAreaLegacy } from '../src'
+import { Button, FieldPanel, ScrollArea, ScrollAreaLegacy } from '../src'
 
 async function screenshotPixels(base64: string): Promise<ImageData> {
   const image = new Image()
@@ -18,6 +18,15 @@ async function screenshotPixels(base64: string): Promise<ImageData> {
 function pixel(image: ImageData, x: number, y: number): number[] {
   const offset = (y * image.width + x) * 4
   return Array.from(image.data.slice(offset, offset + 4))
+}
+
+async function expectChecker(element: HTMLElement, highlight: number[], face: number[]): Promise<void> {
+  const image = await screenshotPixels(await page.elementLocator(element).screenshot({ save: false }))
+  const sample = (x: number, y: number): number[] => pixel(image, Math.floor((x + 0.5) * image.width / 20), Math.floor((y + 0.5) * image.height / 20))
+  expect(sample(4, 4)).toEqual([...highlight, 255])
+  expect(sample(5, 4)).toEqual([...face, 255])
+  expect(sample(4, 5)).toEqual([...face, 255])
+  expect(sample(5, 5)).toEqual([...highlight, 255])
 }
 
 describe('scroll-area', () => {
@@ -91,6 +100,126 @@ describe('scroll-area', () => {
     const outer = screen.getByTestId('scroll-area').element()
     await expect.poll(() => outer.querySelector('[data-murasaki-vbar]')).not.toBeNull()
     await expect.poll(() => outer.querySelector('[data-murasaki-hbar]')).not.toBeNull()
+  })
+
+  it.each([
+    ['ScrollArea', ScrollArea],
+    ['ScrollAreaLegacy', ScrollAreaLegacy],
+  ])('renders themed pixel checker tracks in both directions for %s', async (_name, Component) => {
+    const screen = await render(
+      <Component data-testid="area" data-theme="windows-98" className="h-25 w-50" style={{ position: 'fixed', top: 0, left: 0 }}>
+        <div style={{ height: 500, width: 500 }} />
+      </Component>,
+    )
+    const area = screen.getByTestId('area').element()
+    await expect.poll(() => {
+      const bar = area.querySelector<HTMLElement>('[data-murasaki-hbar]')
+      return bar && getComputedStyle(bar).display !== 'none'
+    }).toBe(true)
+
+    const tracks = ['v', 'h'].map((axis) => {
+      const track = area.querySelector<HTMLElement>(`[data-murasaki-track="${axis}"]`)!
+      track.querySelector<HTMLElement>('[data-murasaki-thumb]')!.style.visibility = 'hidden'
+      Object.assign(track.style, {
+        width: '20px',
+        height: '20px',
+        transformOrigin: 'top left',
+      })
+      return track
+    })
+
+    // Magnify the logical pixels to compensate for the test runner's iframe scale.
+    for (const scale of [3, 4, 6]) {
+      for (const track of tracks) {
+        track.style.transform = `scale(${scale})`
+        await expectChecker(track, [255, 255, 255], [212, 208, 200])
+      }
+    }
+
+    area.dataset.theme = 'lilac'
+    for (const track of tracks)
+      await expectChecker(track, [216, 213, 236], [174, 168, 217])
+
+    area.style.setProperty('--button-face', '#d068d8')
+    area.style.setProperty('--button-alternate-face', '#e8b8f0')
+    area.style.setProperty('--button-hilight', '#e8b8f0')
+    for (const track of tracks)
+      await expectChecker(track, [232, 184, 240], [208, 104, 216])
+  })
+
+  it('updates active button checker and bevel when the theme changes', async () => {
+    const screen = await render(
+      <div data-testid="theme" data-theme="windows-98" style={{ position: 'fixed', top: 0, left: 0 }}>
+        <Button
+          active
+          aria-label="Active task"
+          style={{
+            width: 20,
+            height: 20,
+            minWidth: 0,
+            minHeight: 0,
+            padding: 0,
+            transform: 'scale(4)',
+            transformOrigin: 'top left',
+          }}
+        />
+      </div>,
+    )
+    const theme = screen.getByTestId('theme').element()
+    const button = screen.getByRole('button', { name: 'Active task' }).element()
+    await expectChecker(button, [255, 255, 255], [212, 208, 200])
+    const oldShadow = getComputedStyle(button).boxShadow
+
+    theme.dataset.theme = 'lilac'
+    await expectChecker(button, [216, 213, 236], [174, 168, 217])
+    expect(getComputedStyle(button).boxShadow).not.toBe(oldShadow)
+
+    theme.style.setProperty('--button-face', '#d068d8')
+    theme.style.setProperty('--button-alternate-face', '#e8b8f0')
+    theme.style.setProperty('--button-hilight', '#e8b8f0')
+    await expectChecker(button, [232, 184, 240], [208, 104, 216])
+  })
+
+  it.each([0.75, 1, 1.5])('matches a pixelated bitmap reference at scale %s', async (scale) => {
+    const screen = await render(
+      <ScrollArea data-testid="area" data-theme="lilac" className="h-25 w-50" style={{ position: 'fixed', top: 0, left: 0 }}>
+        <div style={{ height: 500 }} />
+      </ScrollArea>,
+    )
+    const area = screen.getByTestId('area').element()
+    await expect.poll(() => area.querySelector('[data-murasaki-track="v"]')).not.toBeNull()
+    const track = area.querySelector<HTMLElement>('[data-murasaki-track="v"]')!
+    track.querySelector<HTMLElement>('[data-murasaki-thumb]')!.style.visibility = 'hidden'
+    Object.assign(track.style, {
+      width: '16px',
+      height: '32px',
+      transform: `scale(${scale})`,
+      transformOrigin: 'top left',
+    })
+
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 2
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#d8d5ec'
+    context.fillRect(0, 0, 2, 2)
+    context.fillStyle = '#aea8d9'
+    context.fillRect(1, 0, 1, 1)
+    context.fillRect(0, 1, 1, 1)
+
+    const actual = await screenshotPixels(await page.elementLocator(track).screenshot({ save: false }))
+    const overlay = document.createElement('div')
+    Object.assign(overlay.style, {
+      position: 'absolute',
+      inset: '0',
+      backgroundImage: `url("${canvas.toDataURL()}")`,
+      backgroundSize: '2px 2px',
+      imageRendering: 'pixelated',
+    })
+    track.appendChild(overlay)
+    const reference = await screenshotPixels(await page.elementLocator(track).screenshot({ save: false }))
+    expect([actual.width, actual.height]).toEqual([reference.width, reference.height])
+    const meanDifference = actual.data.reduce((sum, value, index) => sum + Math.abs(value - reference.data[index]!), 0) / actual.data.length
+    expect(meanDifference).toBeLessThan(3)
   })
 
   it.each([

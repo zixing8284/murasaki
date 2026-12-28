@@ -1,8 +1,8 @@
 import * as React from 'react'
 
 import { cnPure } from '../../lib/utils'
+import { CHECKER_CLASSES } from '../../primitives/checker'
 
-import { TRACK_BG_COLOR, TRACK_BG_IMAGE, TRACK_BG_SIZE } from './scroll-area-constants'
 import { useScrollAreaContext } from './scroll-area-context'
 import { ArrowDownIcon, ArrowLeftIcon, ArrowRightIcon, ArrowUpIcon } from './scroll-area-icons'
 import { ScrollAreaThumb } from './scroll-area-thumb'
@@ -77,11 +77,8 @@ function Track({
       ref={ref}
       role="presentation"
       data-murasaki-track={axis}
-      className="absolute cursor-default"
+      className={cnPure('absolute cursor-default', CHECKER_CLASSES)}
       style={{
-        backgroundImage: TRACK_BG_IMAGE,
-        backgroundSize: TRACK_BG_SIZE,
-        backgroundColor: TRACK_BG_COLOR,
         ...positionStyle,
       }}
       onPointerDown={onPointerDown}

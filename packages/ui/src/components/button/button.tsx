@@ -4,6 +4,7 @@ import { cva } from 'class-variance-authority'
 import * as React from 'react'
 
 import { cn } from '../../lib/utils'
+import { CHECKER_CLASSES } from '../../primitives/checker'
 
 const buttonVariants = cva(
   [
@@ -32,7 +33,12 @@ const buttonVariants = cva(
   {
     variants: {
       active: {
-        true: ['shadow-(--shadow-sunken)', 'bg-[url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAG0lEQVQYV2M8cODAf3t7ewbG/////z948CADAFuqCj64BtLKAAAAAElFTkSuQmCC")]'],
+        true: [
+          'relative',
+          'shadow-(--shadow-sunken)',
+          CHECKER_CLASSES,
+          'before:inset-0.5',
+        ],
       },
       primary: {
         true: ['shadow-(--shadow-raised-primary)'],

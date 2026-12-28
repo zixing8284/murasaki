@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import type { DesktopThemeDefinition } from '../src/lib/desktop-themes'
-import { LayerProvider, ThemeProvider } from '@murasaki-io/react98'
+import { LayerProvider, ScrollArea, ThemeProvider } from '@murasaki-io/react98'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -21,6 +21,7 @@ import {
   serializeWinThemeFile,
 } from '../src/lib/desktop-themes'
 import { PLAYGROUND_LOCAL_STORAGE_KEYS } from '../src/lib/persistence/schema'
+import { RunningTasks } from '../src/shell/taskbar/running-tasks/running-tasks'
 import '../src/style.css'
 
 function resetStorage(): void {
@@ -61,7 +62,20 @@ function DesktopThemesStandalone(): ReactElement {
   )
 }
 
-function InteractiveDualHarness(): ReactElement {
+function ThemeCheckerProbe(): ReactElement {
+  const { open } = useProcessActions()
+  return (
+    <div data-testid="checker-probe">
+      <button type="button" onClick={() => open('welcome')}>Open task</button>
+      <RunningTasks />
+      <ScrollArea data-testid="checker-scroll" className="h-25 w-50">
+        <div className="h-100" />
+      </ScrollArea>
+    </div>
+  )
+}
+
+function InteractiveDualHarness({ checkerProbe = false }: { checkerProbe?: boolean }): ReactElement {
   return (
     <ThemeProvider defaultTheme="windows-98" storageKey={null}>
       <FileSystemProvider>
@@ -75,6 +89,7 @@ function InteractiveDualHarness(): ReactElement {
                 <div data-testid="desktop-themes-pane" className="relative h-111 w-138 shrink-0">
                   <DesktopThemes windowId="dual-dt" />
                 </div>
+                {checkerProbe && <ThemeCheckerProbe />}
                 <div data-testid="display-properties-pane" className="relative h-135 w-105 shrink-0">
                   <DisplayProperties windowId="dual-dp" />
                 </div>
@@ -256,9 +271,15 @@ describe('desktop Themes Windows 98 UI and Display Properties synchronization', 
   })
 
   it('applies a Desktop Theme to live CSS tokens, wallpaper, icons, and syncs bidirectionally with Display Properties', async () => {
-    const screen = await render(<InteractiveDualHarness />)
+    const screen = await render(<InteractiveDualHarness checkerProbe />)
     const dtPane = screen.getByTestId('desktop-themes-pane').element()
     const dpPane = screen.getByTestId('display-properties-pane').element()
+    await userEvent.click(screen.getByRole('button', { name: 'Open task' }))
+    const probe = screen.getByTestId('checker-probe').element()
+    await expect.poll(() => probe.querySelector<HTMLButtonElement>('button[data-active="true"]')).not.toBeNull()
+    const task = probe.querySelector<HTMLButtonElement>('button[data-active="true"]')!
+    await expect.poll(() => probe.querySelector<HTMLElement>('[data-murasaki-track="v"]')).not.toBeNull()
+    const track = probe.querySelector<HTMLElement>('[data-murasaki-track="v"]')!
 
     await chooseSelectOption(dtPane, '#desktop-theme-select', 'Science')
     expect(dtPane.querySelector('#desktop-theme-select')?.textContent).toContain('Science')
@@ -267,6 +288,10 @@ describe('desktop Themes Windows 98 UI and Display Properties synchronization', 
 
     expect(getComputedStyle(document.documentElement).getPropertyValue('--button-face').trim().toLowerCase()).toMatch(/^(?:#8399b1|rgb\(131,\s*153,\s*177\))$/)
     expect(getComputedStyle(document.documentElement).getPropertyValue('--active-title').trim().toLowerCase()).toMatch(/^(?:#008080|rgb\(0,\s*128,\s*128\))$/)
+    for (const element of [track, task]) {
+      expect(getComputedStyle(element).backgroundColor).toBe('rgb(193, 204, 217)')
+      expect(getComputedStyle(element, '::before').backgroundColor).toBe('rgb(131, 153, 177)')
+    }
 
     const storedWallpaper = JSON.parse(window.localStorage.getItem('murasaki-wallpaper')!)
     expect(storedWallpaper).toEqual({ id: 'theme-science', mode: 'stretch' })
@@ -294,6 +319,10 @@ describe('desktop Themes Windows 98 UI and Display Properties synchronization', 
 
     expect(document.documentElement.getAttribute('data-theme')).toBe('rainy-day')
     expect(document.documentElement.style.getPropertyValue('--button-face')).toBe('')
+    for (const element of [track, task]) {
+      expect(getComputedStyle(element).backgroundColor).toBe('rgb(255, 255, 255)')
+      expect(getComputedStyle(element, '::before').backgroundColor).toBe('rgb(184, 180, 160)')
+    }
     expect(window.localStorage.getItem('murasaki-active-desktop-theme-id')).toBe('null')
     expect(screen.getByTestId('theme-preview-caption').element().textContent).toBe('Preview of \'Current Windows settings\'')
   })

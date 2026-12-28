@@ -11,9 +11,6 @@ export {
   REPEAT_MS,
   SCROLL_STEP,
   THUMB_BOX_SHADOW,
-  TRACK_BG_COLOR,
-  TRACK_BG_IMAGE,
-  TRACK_BG_SIZE,
   useScrollbar,
 } from './scrollbar'
 export type { ThumbMetrics, UseScrollbarOptions } from './scrollbar'

@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef } from 'react'
 
 import { getScreenFromLocalMatrix, scaleMagnitude } from '../../lib/pointer-transform'
+import { CHECKER_CLASSES } from '../checker'
 import { computeThumb } from './compute-thumb'
-import { BAR_SIZE, BTN_HEIGHT, REPEAT_MS, SCROLL_STEP, THUMB_BOX_SHADOW, TRACK_BG_COLOR, TRACK_BG_IMAGE, TRACK_BG_SIZE } from './scrollbar-constants'
+import { BAR_SIZE, BTN_HEIGHT, REPEAT_MS, SCROLL_STEP, THUMB_BOX_SHADOW } from './scrollbar-constants'
 
 // File flow (top to bottom):
 // 1) Define reusable style constants and tiny DOM builders.
@@ -17,9 +18,6 @@ import { BAR_SIZE, BTN_HEIGHT, REPEAT_MS, SCROLL_STEP, THUMB_BOX_SHADOW, TRACK_B
 
 // THUMB_BOX_SHADOW imported from scroll-area-constants
 const RAISED_SHADOW = THUMB_BOX_SHADOW
-
-// 2×2 checker pattern — uses shared constants for theme-adaptive track background
-const CHECKER_BG = `${TRACK_BG_IMAGE} 0 0 / ${TRACK_BG_SIZE}`
 
 // ─── DOM helpers ─────────────────────────────────────────────────────────────
 
@@ -193,11 +191,10 @@ function buildScrollbarDom(target: HTMLElement, scrollbarId: string): ScrollbarS
     bottom: `${BTN_HEIGHT}px`,
     left: '0',
     right: '0',
-    backgroundColor: TRACK_BG_COLOR,
-    background: CHECKER_BG,
     cursor: 'var(--cursor-default)',
   })
   vTrack.setAttribute('data-murasaki-track', 'v')
+  vTrack.className = CHECKER_CLASSES
 
   const vThumb = createDiv({
     position: 'absolute',
@@ -246,11 +243,10 @@ function buildScrollbarDom(target: HTMLElement, scrollbarId: string): ScrollbarS
     right: `${BAR_SIZE}px`,
     top: '0',
     bottom: '0',
-    backgroundColor: TRACK_BG_COLOR,
-    background: CHECKER_BG,
     cursor: 'var(--cursor-default)',
   })
   hTrack.setAttribute('data-murasaki-track', 'h')
+  hTrack.className = CHECKER_CLASSES
 
   const hThumb = createDiv({
     position: 'absolute',
